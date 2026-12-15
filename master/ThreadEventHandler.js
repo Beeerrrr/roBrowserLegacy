@@ -4,7 +4,41 @@
 * This file is part of ROBrowser, (http://www.robrowser.com/).
 * @author Vincent Thibault and the community
 */
-//#region src/Loaders/GameFileDecrypt.js
+// src/Utils/wasmLoader.js
+var base64ToUint8Array = (base64) => {
+	const binaryString = atob(base64);
+	const len = binaryString.length;
+	const bytes = new Uint8Array(len);
+	for (let i = 0; i < len; ++i) bytes[i] = binaryString.charCodeAt(i);
+	return bytes;
+};
+var createWasmLoader = (base64, name, imports = {}) => {
+	let instance = null;
+	let failed = false;
+	return () => {
+		if (instance) return instance;
+		if (failed) return null;
+		if (typeof WebAssembly !== "object" || typeof WebAssembly.Module !== "function") {
+			failed = true;
+			return null;
+		}
+		try {
+			instance = new WebAssembly.Instance(new WebAssembly.Module(base64ToUint8Array(base64)), imports);
+			return instance;
+		} catch (e) {
+			failed = true;
+			console.warn(`Loaderswasm${name} - Failed to instantiate WASM module`, e);
+			return null;
+		}
+	};
+};
+/**
+* Lazily loads and returns the compiled WASM gameFileDecrypt instance.
+* Returns null if WebAssembly is not supported or instantiation fails.
+* @returns {object|null}
+*/
+var getGameFileDecryptWasm = createWasmLoader("AGFzbQEAAAABEwRgAABgAX8AYAJ/fwBgA39/fwADDAsAAQEBAQEBAQECAwUDAQABByYDBm1lbW9yeQIADGRlY29kZUhlYWRlcgAJCmRlY29kZUZ1bGwACgqHCQsKAEGoBUIANwMAC4EBAQV/EABBACEBAkADQCABQcAATg0BIAEtAABBAWshAiAAIAJBA3ZBB3FqLQAAIQNBoAEgAkEHcWotAAAhBCADIARxBEBBqAUgAUEDdkEHcWohBSAFIAUtAABBoAEgAUEHcWotAAByOgAACyABQQFqIQEMAAsLIABBqAUpAwA3AwALhQEBBX8QAEEAIQECQANAIAFBwABODQFBwAAgAWotAABBAWshAiAAIAJBA3ZBB3FqLQAAIQNBoAEgAkEHcWotAAAhBCADIARxBEBBqAUgAUEDdkEHcWohBSAFIAUtAABBoAEgAUEHcWotAAByOgAACyABQQFqIQEMAAsLIABBqAUpAwA3AwALgQEBBX8QAEEAIQECQANAIAFBIE4NAUGAASABai0AAEEBayECIAAgAkEDdmotAAAhA0GgASACQQdxai0AACEEIAMgBHEEQEGoBSABQQN2QQRqaiEFIAUgBS0AAEGgASABQQdxai0AAHI6AAALIAFBAWohAQwACwsgAEGoBSkDADcDAAvXAQEEfyAAQQRqLQAAIQEgAEEFai0AACECIABBBmotAAAhAyAAQQdqLQAAIQRBqAUgBEEFdCABQQN2ckE/cToAAEGpBSABQQF0IAJBB3ZyQT9xOgAAQaoFIAFBBXQgAkEDdnJBP3E6AABBqwUgAkEBdCADQQd2ckE/cToAAEGsBSACQQV0IANBA3ZyQT9xOgAAQa0FIANBAXQgBEEHdnJBP3E6AABBrgUgA0EFdCAEQQN2ckE/cToAAEGvBSAEQQF0IAFBB3ZyQT9xOgAAIABBqAUpAwA3AwALdAEFfxAAQQAhAQJAA0AgAUEETg0BQagDIAFBBnRqIQIgAiAAIAFBAXRqLQAAai0AACEDIAIgACABQQF0QQFqai0AAGotAAAhBEGoBSABaiADQfABcSAEQQ9xcjoAACABQQFqIQEMAAsLIABBqAUpAwA3AwALLQBBsAUgACkDADcDAEGwBRAEQbAFEAVBsAUQAyAAIAAoAgBBtAUoAgBzNgIACw4AIAAQASAAEAYgABACC6MBAQh/IAAtAAAhASAAQQFqLQAAIQIgAEECai0AACEDIABBA2otAAAhBCAAQQRqLQAAIQUgAEEFai0AACEGIABBBmotAAAhByAAQQdqLQAAIQhBqAUgBDoAAEGpBSAFOgAAQaoFIAc6AABBqwUgAToAAEGsBSACOgAAQa0FIAM6AABBrgUgBjoAAEGvBUGoASAIai0AADoAACAAQagFKQMANwMACzYBAn8gAUEDdiECQQAhAwJAA0AgA0EUTg0BIAMgAk4NASAAIANBA3RqEAcgA0EBaiEDDAALCwuFAQEDfyABQQN2IQNBACEEAkADQCAEQRRODQEgBCADTg0BIAAgBEEDdGoQByAEQQFqIQQMAAsLQRQhBEEAIQUCQANAIAQgA04NASAEIAJwRQRAIAAgBEEDdGoQBwUgBUEHRgRAIAAgBEEDdGoQCEEAIQULIAVBAWohBQsgBEEBaiEEDAALCwsL3wUJAEEAC0A6MioiGhIKAjw0LCQcFAwEPjYuJh4WDgZAODAoIBgQCDkxKSEZEQkBOzMrIxsTCwM9NS0lHRUNBT83LycfFw8HAEHAAAtAKAgwEDgYQCAnBy8PNxc/HyYGLg42Fj4eJQUtDTUVPR0kBCwMNBQ8HCMDKwszEzsbIgIqCjISOhohASkJMRE5GQBBgAELIBAHFBUdDBwRAQ8XGgUSHwoCCBgOIBsDCRMNHgYWCwQZAEGgAQsIgEAgEAgEAgEAQagBC4ACK2gCAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKgAsLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHd0lKS0xNTk9QUVJTVFVWV1hZWltcXV5f/2FiY2RlZmcBaWprgG1ub3BxcnN0dXZIeHl6e3x9fn9sgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7jAuru8vb6/ucHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj5OXm5+jp6v7s7e7v8PHy8/T19vf4+fr7/P3rYABBqAMLQO8DQf3YdB5HJu/7IrPYhB45rKdgYsHNulyWkFkFO3qFQP0eyOeKiyHaQ2SfLRSxcvVbyLacN3bsOaCjBVJuD9kAQegDC0Cn3Q14ngvjlWA2Nk/5YFqjESTSh8hSdey7wUy6JP6PGdoTZq9J0JAGjGr7kTeNDXi/SRH0I+XOO1W8olfoInTOAEGoBAtALOrBv0okH8J5R6J8ttloFYBWXQEz/fSu3jAHm+WDm2hJtC6DH8K1fKIZ2OV8L4Pa92uQ/sQBWpdhpj1AC1jmPQBB6AQLQE3Rsg8oveR49koPk4sX0aQ67Mk1k1Z+y1UgoP5siRdiF2JLsbTe0YfJFDxKfqjifaCf9lxqCY3wD+NTJZU2KMs=", "gameFileDecrypt");
+// src/Loaders/GameFileDecrypt.js
 /**
 * Loaders/GameFileDecrypt.js
 *
@@ -15,6 +49,7 @@
 *
 * @author Vincent Thibault
 */
+var WASM_DATA_OFFSET = 704;
 var mask = new Uint8Array([
 	128,
 	64,
@@ -565,7 +600,7 @@ function decryptBlock(src, index) {
 	roundFunction(src, index);
 	finalPermutation(src, index);
 }
-var GameFileDecrypt = class {
+var GameFileDecrypt = class GameFileDecrypt {
 	/**
 	* Decode the whole file
 	*
@@ -574,10 +609,35 @@ var GameFileDecrypt = class {
 	* @param {number} entry_len
 	*/
 	static decodeFull(buf, len, entry_len) {
-		const nblocks = len >> 3;
-		let i, j;
 		const digits = entry_len.toString().length;
 		const cycle = digits < 3 ? 3 : digits < 5 ? digits + 1 : digits < 7 ? digits + 9 : digits + 15;
+		const wasm = getGameFileDecryptWasm();
+		if (wasm) {
+			const { memory, decodeFull } = wasm.exports;
+			const needed = WASM_DATA_OFFSET + len;
+			if (memory.buffer.byteLength < needed) try {
+				memory.grow(Math.ceil((needed - memory.buffer.byteLength) / 65536));
+			} catch (_e) {
+				GameFileDecrypt.decodeFullJS(buf, len, cycle);
+				return;
+			}
+			new Uint8Array(memory.buffer, WASM_DATA_OFFSET, len).set(buf.subarray(0, len));
+			decodeFull(WASM_DATA_OFFSET, len, cycle);
+			buf.set(new Uint8Array(memory.buffer, WASM_DATA_OFFSET, len));
+			return;
+		}
+		GameFileDecrypt.decodeFullJS(buf, len, cycle);
+	}
+	/**
+	* Pure JS fallback for decodeFull
+	*
+	* @param {Uint8Array} buf
+	* @param {number} len
+	* @param {number} cycle
+	*/
+	static decodeFullJS(buf, len, cycle) {
+		const nblocks = len >> 3;
+		let i, j;
 		for (i = 0; i < 20 && i < nblocks; ++i) decryptBlock(buf, i * 8);
 		for (i = 20, j = 0; i < nblocks; ++i) {
 			if (i % cycle === 0) {
@@ -598,6 +658,32 @@ var GameFileDecrypt = class {
 	* @param {number} len
 	*/
 	static decodeHeader(buf, len) {
+		const wasm = getGameFileDecryptWasm();
+		if (wasm) {
+			const hlen = Math.min(len & -8, 160);
+			if (hlen === 0) return;
+			const { memory, decodeHeader } = wasm.exports;
+			const needed = WASM_DATA_OFFSET + hlen;
+			if (memory.buffer.byteLength < needed) try {
+				memory.grow(Math.ceil((needed - memory.buffer.byteLength) / 65536));
+			} catch (_e) {
+				GameFileDecrypt.decodeHeaderJS(buf, len);
+				return;
+			}
+			new Uint8Array(memory.buffer, WASM_DATA_OFFSET, hlen).set(buf.subarray(0, hlen));
+			decodeHeader(WASM_DATA_OFFSET, hlen);
+			buf.set(new Uint8Array(memory.buffer, WASM_DATA_OFFSET, hlen), 0);
+			return;
+		}
+		GameFileDecrypt.decodeHeaderJS(buf, len);
+	}
+	/**
+	* Pure JS fallback for decodeHeader
+	*
+	* @param {Uint8Array} buf
+	* @param {number} len
+	*/
+	static decodeHeaderJS(buf, len) {
 		const nblocks = len >> 3;
 		let i = 0;
 		for (; i < 20 && i < nblocks; ++i) decryptBlock(buf, i * 8);
@@ -652,8 +738,7 @@ shuffleDec.table = (function init_substitution() {
 	}
 	return out;
 })();
-//#endregion
-//#region src/Utils/Struct.js
+// src/Utils/Struct.js
 /**
 * Utils/Struct.js
 *
@@ -731,8 +816,7 @@ function Struct() {
 	this._list = out;
 	this.size = total;
 }
-//#endregion
-//#region src/Vendors/iconv-lite.js
+// src/Vendors/iconv-lite.js
 var iconv = (() => {
 	var __getOwnPropNames = Object.getOwnPropertyNames;
 	var __commonJS = (cb, mod) => function __require() {
@@ -805,7 +889,7 @@ var iconv = (() => {
 			var tmp;
 			var output = [];
 			for (var i2 = start; i2 < end; i2 += 3) {
-				tmp = (uint8[i2] << 16 & 16711680) + (uint8[i2 + 1] << 8 & 65280) + (uint8[i2 + 2] & 255);
+				tmp = (uint8[i2] << 16 & 0xff0000) + (uint8[i2 + 1] << 8 & 65280) + (uint8[i2 + 2] & 255);
 				output.push(tripletToBase64(tmp));
 			}
 			return output.join("");
@@ -847,7 +931,7 @@ var iconv = (() => {
 			nBits += mLen;
 			for (; nBits > 0; m = m * 256 + buffer[offset + i], i += d, nBits -= 8);
 			if (e === 0) e = 1 - eBias;
-			else if (e === eMax) return m ? NaN : (s ? -1 : 1) * Infinity;
+			else if (e === eMax) return m ? NaN : (s ? -1 : 1) * 1e400;
 			else {
 				m = m + Math.pow(2, mLen);
 				e = e - eBias;
@@ -864,7 +948,7 @@ var iconv = (() => {
 			var d = isLE ? 1 : -1;
 			var s = value < 0 || value === 0 && 1 / value < 0 ? 1 : 0;
 			value = Math.abs(value);
-			if (isNaN(value) || value === Infinity) {
+			if (isNaN(value) || value === 1e400) {
 				m = isNaN(value) ? 1 : 0;
 				e = eMax;
 			} else {
@@ -905,7 +989,7 @@ var iconv = (() => {
 		exports.Buffer = Buffer2;
 		exports.SlowBuffer = SlowBuffer;
 		exports.INSPECT_MAX_BYTES = 50;
-		var K_MAX_LENGTH = 2147483647;
+		var K_MAX_LENGTH = 0x7fffffff;
 		exports.kMaxLength = K_MAX_LENGTH;
 		Buffer2.TYPED_ARRAY_SUPPORT = typedArraySupport();
 		if (!Buffer2.TYPED_ARRAY_SUPPORT && typeof console !== "undefined" && typeof console.error === "function") console.error("This browser lacks typed array (Uint8Array) support which is required by `buffer` v5.x. Use `buffer` v4.x if you require old browser support.");
@@ -1246,8 +1330,8 @@ var iconv = (() => {
 			if (typeof byteOffset === "string") {
 				encoding = byteOffset;
 				byteOffset = 0;
-			} else if (byteOffset > 2147483647) byteOffset = 2147483647;
-			else if (byteOffset < -2147483648) byteOffset = -2147483648;
+			} else if (byteOffset > 0x7fffffff) byteOffset = 0x7fffffff;
+			else if (byteOffset < -0x80000000) byteOffset = -0x80000000;
 			byteOffset = +byteOffset;
 			if (numberIsNaN(byteOffset)) byteOffset = dir ? 0 : buffer.length - 1;
 			if (byteOffset < 0) byteOffset = buffer.length + byteOffset;
@@ -1610,13 +1694,13 @@ var iconv = (() => {
 			offset = offset >>> 0;
 			if (!noAssert) checkOffset(offset, 2, this.length);
 			const val = this[offset] | this[offset + 1] << 8;
-			return val & 32768 ? val | 4294901760 : val;
+			return val & 32768 ? val | 0xffff0000 : val;
 		};
 		Buffer2.prototype.readInt16BE = function readInt16BE(offset, noAssert) {
 			offset = offset >>> 0;
 			if (!noAssert) checkOffset(offset, 2, this.length);
 			const val = this[offset + 1] | this[offset] << 8;
-			return val & 32768 ? val | 4294901760 : val;
+			return val & 32768 ? val | 0xffff0000 : val;
 		};
 		Buffer2.prototype.readInt32LE = function readInt32LE(offset, noAssert) {
 			offset = offset >>> 0;
@@ -1725,7 +1809,7 @@ var iconv = (() => {
 		Buffer2.prototype.writeUint32LE = Buffer2.prototype.writeUInt32LE = function writeUInt32LE(value, offset, noAssert) {
 			value = +value;
 			offset = offset >>> 0;
-			if (!noAssert) checkInt(this, value, offset, 4, 4294967295, 0);
+			if (!noAssert) checkInt(this, value, offset, 4, 0xffffffff, 0);
 			this[offset + 3] = value >>> 24;
 			this[offset + 2] = value >>> 16;
 			this[offset + 1] = value >>> 8;
@@ -1735,7 +1819,7 @@ var iconv = (() => {
 		Buffer2.prototype.writeUint32BE = Buffer2.prototype.writeUInt32BE = function writeUInt32BE(value, offset, noAssert) {
 			value = +value;
 			offset = offset >>> 0;
-			if (!noAssert) checkInt(this, value, offset, 4, 4294967295, 0);
+			if (!noAssert) checkInt(this, value, offset, 4, 0xffffffff, 0);
 			this[offset] = value >>> 24;
 			this[offset + 1] = value >>> 16;
 			this[offset + 2] = value >>> 8;
@@ -1744,7 +1828,7 @@ var iconv = (() => {
 		};
 		function wrtBigUInt64LE(buf, value, offset, min, max) {
 			checkIntBI(value, min, max, buf, offset, 7);
-			let lo = Number(value & BigInt(4294967295));
+			let lo = Number(value & BigInt(0xffffffff));
 			buf[offset++] = lo;
 			lo = lo >> 8;
 			buf[offset++] = lo;
@@ -1752,7 +1836,7 @@ var iconv = (() => {
 			buf[offset++] = lo;
 			lo = lo >> 8;
 			buf[offset++] = lo;
-			let hi = Number(value >> BigInt(32) & BigInt(4294967295));
+			let hi = Number(value >> BigInt(32) & BigInt(0xffffffff));
 			buf[offset++] = hi;
 			hi = hi >> 8;
 			buf[offset++] = hi;
@@ -1764,7 +1848,7 @@ var iconv = (() => {
 		}
 		function wrtBigUInt64BE(buf, value, offset, min, max) {
 			checkIntBI(value, min, max, buf, offset, 7);
-			let lo = Number(value & BigInt(4294967295));
+			let lo = Number(value & BigInt(0xffffffff));
 			buf[offset + 7] = lo;
 			lo = lo >> 8;
 			buf[offset + 6] = lo;
@@ -1772,7 +1856,7 @@ var iconv = (() => {
 			buf[offset + 5] = lo;
 			lo = lo >> 8;
 			buf[offset + 4] = lo;
-			let hi = Number(value >> BigInt(32) & BigInt(4294967295));
+			let hi = Number(value >> BigInt(32) & BigInt(0xffffffff));
 			buf[offset + 3] = hi;
 			hi = hi >> 8;
 			buf[offset + 2] = hi;
@@ -1849,7 +1933,7 @@ var iconv = (() => {
 		Buffer2.prototype.writeInt32LE = function writeInt32LE(value, offset, noAssert) {
 			value = +value;
 			offset = offset >>> 0;
-			if (!noAssert) checkInt(this, value, offset, 4, 2147483647, -2147483648);
+			if (!noAssert) checkInt(this, value, offset, 4, 0x7fffffff, -0x80000000);
 			this[offset] = value & 255;
 			this[offset + 1] = value >>> 8;
 			this[offset + 2] = value >>> 16;
@@ -1859,8 +1943,8 @@ var iconv = (() => {
 		Buffer2.prototype.writeInt32BE = function writeInt32BE(value, offset, noAssert) {
 			value = +value;
 			offset = offset >>> 0;
-			if (!noAssert) checkInt(this, value, offset, 4, 2147483647, -2147483648);
-			if (value < 0) value = 4294967295 + value + 1;
+			if (!noAssert) checkInt(this, value, offset, 4, 0x7fffffff, -0x80000000);
+			if (value < 0) value = 0xffffffff + value + 1;
 			this[offset] = value >>> 24;
 			this[offset + 1] = value >>> 16;
 			this[offset + 2] = value >>> 8;
@@ -2047,7 +2131,7 @@ var iconv = (() => {
 			return str;
 		}
 		function utf8ToBytes(string, units) {
-			units = units || Infinity;
+			units = units || 1e400;
 			let codePoint;
 			const length = string.length;
 			let leadSurrogate = null;
@@ -11107,8 +11191,7 @@ buffer/index.js:
 safe-buffer/index.js:
 (*! safe-buffer. MIT License. Feross Aboukhadijeh <https://feross.org/opensource> *)
 */
-//#endregion
-//#region src/Utils/CodepageManager.js
+// src/Utils/CodepageManager.js
 /**
 * Smart decode helper.
 *
@@ -11440,6 +11523,34 @@ BinaryReader.prototype.seek = function seek(index, type) {
 	type = type || 2;
 	this.offset = type === 1 ? this.offset + index : type === 3 ? this.length + index : index;
 };
+/**
+* Reset BinaryReader in-place to read from a new buffer (or sub-range of one),
+* avoiding a heap allocation per network message on the hot path.
+*
+* Accepts either:
+*   - An ArrayBuffer / Uint8Array  →  wraps in a new DataView
+*   - A DataView already sized to the desired range  →  reused directly
+*
+* @param {ArrayBuffer|Uint8Array|DataView} buffer
+* @param {number} [start=0]  byte offset into buffer (ignored when DataView is passed)
+* @param {number} [end]      exclusive end byte (ignored when DataView is passed)
+*/
+BinaryReader.prototype.reset = function reset(buffer, start, end) {
+	if (buffer instanceof DataView) {
+		this.view = buffer;
+		this.length = buffer.byteLength;
+	} else {
+		const u8 = buffer instanceof Uint8Array ? buffer : null;
+		const ab = u8 ? u8.buffer : buffer;
+		const base = u8 ? u8.byteOffset : 0;
+		const s = base + (start || 0);
+		const e = end !== void 0 ? base + end : base + (u8 ? u8.byteLength : ab.byteLength);
+		this.view = new DataView(ab, s, e - s);
+		this.length = e - s;
+	}
+	this.buffer = this.view.buffer;
+	this.offset = 0;
+};
 var bf_byteBuff = /* @__PURE__ */ new ArrayBuffer(4);
 var bf_wba = new Int8Array(bf_byteBuff);
 var bf_wia = new Int32Array(bf_byteBuff);
@@ -11486,8 +11597,7 @@ BinaryReader.prototype.getPos2 = BinaryReader.prototype.readPos2 = function getP
 		f & 15
 	];
 };
-//#endregion
-//#region src/Utils/Inflate.js
+// src/Utils/Inflate.js
 /**
 * Utils/Inflate.js
 *
@@ -12326,8 +12436,7 @@ Inflate.prototype.readBlock = function Inflate_readBlock() {
 		for (let k = 0; k < len; ++k, ++pos) buffer[pos] = buffer[pos - dist];
 	}
 };
-//#endregion
-//#region src/Loaders/GameFile.js
+// src/Loaders/GameFile.js
 /**
 * Loaders/GameFile.js
 *
@@ -12546,8 +12655,7 @@ function loadEntries(out, count, version) {
 	}
 	return entries;
 }
-//#endregion
-//#region src/Vendors/gl-matrix.js
+// src/Vendors/gl-matrix.js
 /**
 * @fileoverview gl-matrix - High performance matrix and vector operations
 * @author Brandon Jones
@@ -14598,13 +14706,13 @@ if (typeof exports !== "undefined") exports.mat3 = mat3$1;
 * @class 4x4 Matrix
 * @name mat4
 */
-var mat4$1 = {};
+var mat4$2 = {};
 /**
 * Creates a new identity mat4
 *
 * @returns {mat4} a new 4x4 matrix
 */
-mat4$1.create = function() {
+mat4$2.create = function() {
 	var out = new GLMAT_ARRAY_TYPE(16);
 	out[0] = 1;
 	out[1] = 0;
@@ -14630,7 +14738,7 @@ mat4$1.create = function() {
 * @param {mat4} a matrix to clone
 * @returns {mat4} a new 4x4 matrix
 */
-mat4$1.clone = function(a) {
+mat4$2.clone = function(a) {
 	var out = new GLMAT_ARRAY_TYPE(16);
 	out[0] = a[0];
 	out[1] = a[1];
@@ -14657,7 +14765,7 @@ mat4$1.clone = function(a) {
 * @param {mat4} a the source matrix
 * @returns {mat4} out
 */
-mat4$1.copy = function(out, a) {
+mat4$2.copy = function(out, a) {
 	out[0] = a[0];
 	out[1] = a[1];
 	out[2] = a[2];
@@ -14682,7 +14790,7 @@ mat4$1.copy = function(out, a) {
 * @param {mat4} out the receiving matrix
 * @returns {mat4} out
 */
-mat4$1.identity = function(out) {
+mat4$2.identity = function(out) {
 	out[0] = 1;
 	out[1] = 0;
 	out[2] = 0;
@@ -14708,7 +14816,7 @@ mat4$1.identity = function(out) {
 * @param {mat4} a the source matrix
 * @returns {mat4} out
 */
-mat4$1.transpose = function(out, a) {
+mat4$2.transpose = function(out, a) {
 	if (out === a) {
 		var a01 = a[1], a02 = a[2], a03 = a[3], a12 = a[6], a13 = a[7], a23 = a[11];
 		out[1] = a[4];
@@ -14750,7 +14858,7 @@ mat4$1.transpose = function(out, a) {
 * @param {mat4} a the source matrix
 * @returns {mat4} out
 */
-mat4$1.invert = function(out, a) {
+mat4$2.invert = function(out, a) {
 	var a00 = a[0], a01 = a[1], a02 = a[2], a03 = a[3], a10 = a[4], a11 = a[5], a12 = a[6], a13 = a[7], a20 = a[8], a21 = a[9], a22 = a[10], a23 = a[11], a30 = a[12], a31 = a[13], a32 = a[14], a33 = a[15], b00 = a00 * a11 - a01 * a10, b01 = a00 * a12 - a02 * a10, b02 = a00 * a13 - a03 * a10, b03 = a01 * a12 - a02 * a11, b04 = a01 * a13 - a03 * a11, b05 = a02 * a13 - a03 * a12, b06 = a20 * a31 - a21 * a30, b07 = a20 * a32 - a22 * a30, b08 = a20 * a33 - a23 * a30, b09 = a21 * a32 - a22 * a31, b10 = a21 * a33 - a23 * a31, b11 = a22 * a33 - a23 * a32, det = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06;
 	if (!det) return null;
 	det = 1 / det;
@@ -14779,7 +14887,7 @@ mat4$1.invert = function(out, a) {
 * @param {mat4} a the source matrix
 * @returns {mat4} out
 */
-mat4$1.adjoint = function(out, a) {
+mat4$2.adjoint = function(out, a) {
 	var a00 = a[0], a01 = a[1], a02 = a[2], a03 = a[3], a10 = a[4], a11 = a[5], a12 = a[6], a13 = a[7], a20 = a[8], a21 = a[9], a22 = a[10], a23 = a[11], a30 = a[12], a31 = a[13], a32 = a[14], a33 = a[15];
 	out[0] = a11 * (a22 * a33 - a23 * a32) - a21 * (a12 * a33 - a13 * a32) + a31 * (a12 * a23 - a13 * a22);
 	out[1] = -(a01 * (a22 * a33 - a23 * a32) - a21 * (a02 * a33 - a03 * a32) + a31 * (a02 * a23 - a03 * a22));
@@ -14805,7 +14913,7 @@ mat4$1.adjoint = function(out, a) {
 * @param {mat4} a the source matrix
 * @returns {Number} determinant of a
 */
-mat4$1.determinant = function(a) {
+mat4$2.determinant = function(a) {
 	var a00 = a[0], a01 = a[1], a02 = a[2], a03 = a[3], a10 = a[4], a11 = a[5], a12 = a[6], a13 = a[7], a20 = a[8], a21 = a[9], a22 = a[10], a23 = a[11], a30 = a[12], a31 = a[13], a32 = a[14], a33 = a[15], b00 = a00 * a11 - a01 * a10, b01 = a00 * a12 - a02 * a10, b02 = a00 * a13 - a03 * a10, b03 = a01 * a12 - a02 * a11, b04 = a01 * a13 - a03 * a11, b05 = a02 * a13 - a03 * a12, b06 = a20 * a31 - a21 * a30, b07 = a20 * a32 - a22 * a30, b08 = a20 * a33 - a23 * a30, b09 = a21 * a32 - a22 * a31, b10 = a21 * a33 - a23 * a31;
 	return b00 * (a22 * a33 - a23 * a32) - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06;
 };
@@ -14817,7 +14925,7 @@ mat4$1.determinant = function(a) {
 * @param {mat4} b the second operand
 * @returns {mat4} out
 */
-mat4$1.multiply = function(out, a, b) {
+mat4$2.multiply = function(out, a, b) {
 	var a00 = a[0], a01 = a[1], a02 = a[2], a03 = a[3], a10 = a[4], a11 = a[5], a12 = a[6], a13 = a[7], a20 = a[8], a21 = a[9], a22 = a[10], a23 = a[11], a30 = a[12], a31 = a[13], a32 = a[14], a33 = a[15];
 	var b0 = b[0], b1 = b[1], b2 = b[2], b3 = b[3];
 	out[0] = b0 * a00 + b1 * a10 + b2 * a20 + b3 * a30;
@@ -14854,7 +14962,7 @@ mat4$1.multiply = function(out, a, b) {
 * Alias for {@link mat4.multiply}
 * @function
 */
-mat4$1.mul = mat4$1.multiply;
+mat4$2.mul = mat4$2.multiply;
 /**
 * Translate a mat4 by the given vector
 *
@@ -14863,7 +14971,7 @@ mat4$1.mul = mat4$1.multiply;
 * @param {vec3} v vector to translate by
 * @returns {mat4} out
 */
-mat4$1.translate = function(out, a, v) {
+mat4$2.translate = function(out, a, v) {
 	var x = v[0], y = v[1], z = v[2], a00, a01, a02, a03, a10, a11, a12, a13, a20, a21, a22, a23;
 	if (a === out) {
 		out[12] = a[0] * x + a[4] * y + a[8] * z + a[12];
@@ -14910,7 +15018,7 @@ mat4$1.translate = function(out, a, v) {
 * @param {vec3} v the vec3 to scale the matrix by
 * @returns {mat4} out
 **/
-mat4$1.scale = function(out, a, v) {
+mat4$2.scale = function(out, a, v) {
 	var x = v[0], y = v[1], z = v[2];
 	out[0] = a[0] * x;
 	out[1] = a[1] * x;
@@ -14939,7 +15047,7 @@ mat4$1.scale = function(out, a, v) {
 * @param {vec3} axis the axis to rotate around
 * @returns {mat4} out
 */
-mat4$1.rotate = function(out, a, rad, axis) {
+mat4$2.rotate = function(out, a, rad, axis) {
 	var x = axis[0], y = axis[1], z = axis[2], len = Math.sqrt(x * x + y * y + z * z), s, c, t, a00, a01, a02, a03, a10, a11, a12, a13, a20, a21, a22, a23, b00, b01, b02, b10, b11, b12, b20, b21, b22;
 	if (Math.abs(len) < GLMAT_EPSILON) return null;
 	len = 1 / len;
@@ -14998,7 +15106,7 @@ mat4$1.rotate = function(out, a, rad, axis) {
 * @param {Number} rad the angle to rotate the matrix by
 * @returns {mat4} out
 */
-mat4$1.rotateX = function(out, a, rad) {
+mat4$2.rotateX = function(out, a, rad) {
 	var s = Math.sin(rad), c = Math.cos(rad), a10 = a[4], a11 = a[5], a12 = a[6], a13 = a[7], a20 = a[8], a21 = a[9], a22 = a[10], a23 = a[11];
 	if (a !== out) {
 		out[0] = a[0];
@@ -15028,7 +15136,7 @@ mat4$1.rotateX = function(out, a, rad) {
 * @param {Number} rad the angle to rotate the matrix by
 * @returns {mat4} out
 */
-mat4$1.rotateY = function(out, a, rad) {
+mat4$2.rotateY = function(out, a, rad) {
 	var s = Math.sin(rad), c = Math.cos(rad), a00 = a[0], a01 = a[1], a02 = a[2], a03 = a[3], a20 = a[8], a21 = a[9], a22 = a[10], a23 = a[11];
 	if (a !== out) {
 		out[4] = a[4];
@@ -15058,7 +15166,7 @@ mat4$1.rotateY = function(out, a, rad) {
 * @param {Number} rad the angle to rotate the matrix by
 * @returns {mat4} out
 */
-mat4$1.rotateZ = function(out, a, rad) {
+mat4$2.rotateZ = function(out, a, rad) {
 	var s = Math.sin(rad), c = Math.cos(rad), a00 = a[0], a01 = a[1], a02 = a[2], a03 = a[3], a10 = a[4], a11 = a[5], a12 = a[6], a13 = a[7];
 	if (a !== out) {
 		out[8] = a[8];
@@ -15095,7 +15203,7 @@ mat4$1.rotateZ = function(out, a, rad) {
 * @param {vec3} v Translation vector
 * @returns {mat4} out
 */
-mat4$1.fromRotationTranslation = function(out, q, v) {
+mat4$2.fromRotationTranslation = function(out, q, v) {
 	var x = q[0], y = q[1], z = q[2], w = q[3], x2 = x + x, y2 = y + y, z2 = z + z, xx = x * x2, xy = x * y2, xz = x * z2, yy = y * y2, yz = y * z2, zz = z * z2, wx = w * x2, wy = w * y2, wz = w * z2;
 	out[0] = 1 - (yy + zz);
 	out[1] = xy + wz;
@@ -15123,7 +15231,7 @@ mat4$1.fromRotationTranslation = function(out, q, v) {
 *
 * @returns {mat4} out
 */
-mat4$1.fromQuat = function(out, q) {
+mat4$2.fromQuat = function(out, q) {
 	var x = q[0], y = q[1], z = q[2], w = q[3], x2 = x + x, y2 = y + y, z2 = z + z, xx = x * x2, xy = x * y2, xz = x * z2, yy = y * y2, yz = y * z2, zz = z * z2, wx = w * x2, wy = w * y2, wz = w * z2;
 	out[0] = 1 - (yy + zz);
 	out[1] = xy + wz;
@@ -15155,7 +15263,7 @@ mat4$1.fromQuat = function(out, q) {
 * @param {Number} far Far bound of the frustum
 * @returns {mat4} out
 */
-mat4$1.frustum = function(out, left, right, bottom, top, near, far) {
+mat4$2.frustum = function(out, left, right, bottom, top, near, far) {
 	var rl = 1 / (right - left), tb = 1 / (top - bottom), nf = 1 / (near - far);
 	out[0] = near * 2 * rl;
 	out[1] = 0;
@@ -15185,7 +15293,7 @@ mat4$1.frustum = function(out, left, right, bottom, top, near, far) {
 * @param {number} far Far bound of the frustum
 * @returns {mat4} out
 */
-mat4$1.perspective = function(out, fovy, aspect, near, far) {
+mat4$2.perspective = function(out, fovy, aspect, near, far) {
 	var f = 1 / Math.tan(fovy / 2), nf = 1 / (near - far);
 	out[0] = f / aspect;
 	out[1] = 0;
@@ -15217,7 +15325,7 @@ mat4$1.perspective = function(out, fovy, aspect, near, far) {
 * @param {number} far Far bound of the frustum
 * @returns {mat4} out
 */
-mat4$1.ortho = function(out, left, right, bottom, top, near, far) {
+mat4$2.ortho = function(out, left, right, bottom, top, near, far) {
 	var lr = 1 / (left - right), bt = 1 / (bottom - top), nf = 1 / (near - far);
 	out[0] = -2 * lr;
 	out[1] = 0;
@@ -15246,9 +15354,9 @@ mat4$1.ortho = function(out, left, right, bottom, top, near, far) {
 * @param {vec3} up vec3 pointing up
 * @returns {mat4} out
 */
-mat4$1.lookAt = function(out, eye, center, up) {
+mat4$2.lookAt = function(out, eye, center, up) {
 	var x0, x1, x2, y0, y1, y2, z0, z1, z2, len, eyex = eye[0], eyey = eye[1], eyez = eye[2], upx = up[0], upy = up[1], upz = up[2], centerx = center[0], centery = center[1], centerz = center[2];
-	if (Math.abs(eyex - centerx) < GLMAT_EPSILON && Math.abs(eyey - centery) < GLMAT_EPSILON && Math.abs(eyez - centerz) < GLMAT_EPSILON) return mat4$1.identity(out);
+	if (Math.abs(eyex - centerx) < GLMAT_EPSILON && Math.abs(eyey - centery) < GLMAT_EPSILON && Math.abs(eyez - centerz) < GLMAT_EPSILON) return mat4$2.identity(out);
 	z0 = eyex - centerx;
 	z1 = eyey - centery;
 	z2 = eyez - centerz;
@@ -15308,10 +15416,10 @@ mat4$1.lookAt = function(out, eye, center, up) {
 * @param {mat4} mat matrix to represent as a string
 * @returns {String} string representation of the matrix
 */
-mat4$1.str = function(a) {
+mat4$2.str = function(a) {
 	return "mat4(" + a[0] + ", " + a[1] + ", " + a[2] + ", " + a[3] + ", " + a[4] + ", " + a[5] + ", " + a[6] + ", " + a[7] + ", " + a[8] + ", " + a[9] + ", " + a[10] + ", " + a[11] + ", " + a[12] + ", " + a[13] + ", " + a[14] + ", " + a[15] + ")";
 };
-if (typeof exports !== "undefined") exports.mat4 = mat4$1;
+if (typeof exports !== "undefined") exports.mat4 = mat4$2;
 /**
 * @class Quaternion
 * @name quat
@@ -15750,8 +15858,7 @@ quat.str = function(a) {
 	return "quat(" + a[0] + ", " + a[1] + ", " + a[2] + ", " + a[3] + ")";
 };
 if (typeof exports !== "undefined") exports.quat = quat;
-//#endregion
-//#region src/Utils/gl-matrix.js
+// src/Utils/gl-matrix.js
 /**
 * Utils/gl-matrix.js
 *
@@ -16086,8 +16193,7 @@ exports.mat4.toInverseMat3 = function(mat, dest) {
 	return dest;
 };
 var gl_matrix_default = exports;
-//#endregion
-//#region src/Loaders/World.js
+// src/Loaders/World.js
 /**
 * Loaders/World.js
 *
@@ -16159,9 +16265,9 @@ var RSW = class RSW {
 			1
 		],
 		ambient: [
-			0,
-			0,
-			0
+			.3,
+			.3,
+			.3
 		],
 		opacity: 1,
 		direction: gl_matrix_default.vec3.create()
@@ -16178,7 +16284,8 @@ var RSW = class RSW {
 		const version = fp.readByte() + fp.readByte() / 10;
 		if (header != "GRSW") throw new Error(`RSW::load() - Invalid header "${header}", must be "GRSW"`);
 		if (version >= 2.5) this.files.buildnumber = fp.readLong();
-		if (version >= 2.2) fp.readByte();
+		this.renderFlag = 0;
+		if (version >= 2.2) this.renderFlag = fp.readUByte();
 		this.files.ini = fp.readBinaryString(40);
 		this.files.gnd = fp.readBinaryString(40);
 		this.files.gat = fp.readBinaryString(40);
@@ -16222,7 +16329,7 @@ var RSW = class RSW {
 			this.ground.left = fp.readLong();
 			this.ground.right = fp.readLong();
 		}
-		if (version >= 2.7) {
+		if (version >= 2.7 && this.files.buildnumber >= 221) {
 			count = fp.readLong();
 			fp.seek(4 * count, SEEK_CUR);
 		}
@@ -16241,7 +16348,7 @@ var RSW = class RSW {
 					animSpeed: version >= 1.3 ? fp.readFloat() : 1,
 					blockType: version >= 1.3 ? fp.readLong() : 0,
 					UnknownByte: version >= 2.6 && this.files.buildnumber >= 186 ? fp.readByte() : 0,
-					UnknownByte2: version >= 2.7 ? fp.readLong() : 0,
+					UnknownByte2: version >= 2.7 ? fp.readLong() : -1,
 					filename: fp.readBinaryString(80),
 					nodename: fp.readBinaryString(80),
 					position: [
@@ -16322,13 +16429,13 @@ var RSW = class RSW {
 		return {
 			water: this.water,
 			light: this.light,
+			renderFlag: this.renderFlag || 0,
 			sound: this.sounds,
 			effect: this.effects
 		};
 	}
 };
-//#endregion
-//#region src/Loaders/Ground.js
+// src/Loaders/Ground.js
 /**
 * Loaders/Ground.js
 *
@@ -16342,6 +16449,17 @@ var RSW = class RSW {
 * Import
 */
 var { vec3: vec3$1, vec4 } = gl_matrix_default;
+/**
+* A lightmap channel as the client draws it: GroundLightmapSet::Build uploads the lightmaps as A4R4G4B4
+* (TextureFormat 1, SurfaceDX9's PackColorA4R4G4B4 keeps the top four bits), which DX9 samples as n / 15. The
+* common half shadow (alpha 128) then darkens the ground to 136 / 255, not 128 / 255.
+*
+* @param {number} value 0-255
+* @return {number} 0-255
+*/
+function lightmapTexel(value) {
+	return (value >> 4) * 17;
+}
 /**
 * Ground class loader
 *
@@ -16369,31 +16487,26 @@ var GND = class {
 		this.tiles = this.parseTiles();
 		this.surfaces = this.parseSurfaces();
 		if (this.version >= 1.8) {
-			this.water = {
+			const readRecord = () => ({
 				level: this.fp.readFloat() / 5,
 				type: this.fp.readLong(),
 				waveHeight: this.fp.readFloat() / 5,
 				waveSpeed: this.fp.readFloat(),
 				wavePitch: this.fp.readFloat(),
-				animSpeed: this.fp.readLong(),
-				splitWidth: this.fp.readLong(),
-				splitHeight: this.fp.readLong()
-			};
-			if (this.version >= 1.9) {
-				this.water.Zones = [];
-				const count = this.water.splitWidth * this.water.splitHeight;
-				for (let i = 0; i < count; i++) {
-					const waterSub = {
-						level: this.fp.readFloat(),
-						type: this.fp.readLong(),
-						waveHeight: this.fp.readFloat(),
-						waveSpeed: this.fp.readFloat(),
-						wavePitch: this.fp.readFloat(),
-						animSpeed: this.fp.readLong()
-					};
-					this.water.Zones.push(waterSub);
-				}
-			}
+				animSpeed: this.fp.readLong()
+			});
+			const defaults = readRecord();
+			this.water = { ...defaults };
+			this.water.splitWidth = this.fp.readLong();
+			this.water.splitHeight = this.fp.readLong();
+			this.water.ambientLit = this.version < 1.9 && this.water.type === 4;
+			this.water.zones = [];
+			const count = this.water.splitWidth * this.water.splitHeight;
+			for (let i = 0; i < count; i++) if (this.version >= 1.9) this.water.zones.push(readRecord());
+			else this.water.zones.push({
+				...defaults,
+				level: this.fp.readFloat() / 5
+			});
 		}
 	}
 	/**
@@ -16535,10 +16648,10 @@ var GND = class {
 			const y = (i / width | 0) * 8;
 			for (_x = 0; _x < 8; ++_x) for (_y = 0; _y < 8; ++_y) {
 				idx = (x + _x + (y + _y) * _width) * 4;
-				out[idx + 0] = data[pos + per_cell + (_x + _y * 8) * 3 + 0];
-				out[idx + 1] = data[pos + per_cell + (_x + _y * 8) * 3 + 1];
-				out[idx + 2] = data[pos + per_cell + (_x + _y * 8) * 3 + 2];
-				out[idx + 3] = data[pos + (_x + _y * 8)];
+				out[idx + 0] = lightmapTexel(data[pos + per_cell + (_x + _y * 8) * 3 + 0]);
+				out[idx + 1] = lightmapTexel(data[pos + per_cell + (_x + _y * 8) * 3 + 1]);
+				out[idx + 2] = lightmapTexel(data[pos + per_cell + (_x + _y * 8) * 3 + 2]);
+				out[idx + 3] = lightmapTexel(data[pos + (_x + _y * 8)]);
 			}
 		}
 		return out;
@@ -16564,9 +16677,102 @@ var GND = class {
 					b,
 					a
 				], (x + y * width) * 4);
-			}
+			} else data.set([
+				255,
+				255,
+				255,
+				255
+			], (x + y * width) * 4);
 		}
 		return data;
+	}
+	/**
+	* Light of each walkable cell, as RGB: the colour actors are drawn with
+	* (GroundGeometry::InitializeLighting)
+	*
+	* Each walkable cell (two to a ground tile each way) averages five lightmap samples, its own
+	* and the four next to it; a sample is texel (1,1), (5,1), (1,5) or (5,5) of the tile's
+	* lightmap, after the quarter of the tile it is in. The light is RGB / 128 plus the shadow, scaled
+	* down so no channel goes over 1. A walkable cell above the ground's top by more than 2.5
+	* (0.5 here, heights being / 5), as on a bridge, stays white.
+	*
+	* @param {Float32Array} gatCells - GAT cells, 5 values each (4 heights, type)
+	* @param {number} gatWidth
+	* @param {number} gatHeight
+	* @returns {Float32Array} 3 values for each walkable cell, rows of 2 * width
+	*/
+	createLightingData(gatCells, gatWidth, gatHeight) {
+		const width = this.width;
+		const height = this.height;
+		const columns = 2 * width;
+		const rows = 2 * height;
+		const out = new Float32Array(columns * rows * 3).fill(1);
+		const data = this.lightmap.data;
+		const perLightmap = this.lightmap.per_cell * 4;
+		const surfaces = this.surfaces;
+		const tiles = this.tiles;
+		const SAMPLES = [
+			9,
+			13,
+			41,
+			45
+		];
+		const OFFSETS = [
+			[0, 0],
+			[0, -1],
+			[0, 1],
+			[1, 0],
+			[-1, 0]
+		];
+		const sample = (column, row, rgba) => {
+			if (column >= 0 && column >> 1 < width && row >= 0 && row >> 1 < height) {
+				const surface = surfaces[(column >> 1) + (row >> 1) * width];
+				if (surface.tile_up > -1) {
+					const tile = tiles[surface.tile_up];
+					if (tile && tile.light >= 0 && tile.light < this.lightmap.count) {
+						const pixel = SAMPLES[(column & 1) + 2 * (row & 1)];
+						const base = tile.light * perLightmap;
+						rgba[0] += data[base + pixel];
+						rgba[1] += data[base + 64 + pixel * 3];
+						rgba[2] += data[base + 65 + pixel * 3];
+						rgba[3] += data[base + 66 + pixel * 3];
+						return;
+					}
+				}
+			}
+			rgba[0] += 255;
+			rgba[1] += 255;
+			rgba[2] += 255;
+			rgba[3] += 255;
+		};
+		const sum = /* @__PURE__ */ new Float32Array(4);
+		for (let row = 0; row < rows; ++row) for (let column = 0; column < columns; ++column) {
+			let average = 0;
+			if (gatCells && column < gatWidth && row < gatHeight) {
+				const g = (column + row * gatWidth) * 5;
+				average = (gatCells[g] + gatCells[g + 1] + gatCells[g + 2] + gatCells[g + 3]) * .25;
+			}
+			const surface = surfaces[(column >> 1) + (row >> 1) * width];
+			const minimum = surface.tile_up > -1 ? Math.min(...surface.height) : 1e400;
+			if (!(average >= minimum - .5)) continue;
+			sum.fill(0);
+			for (const [dx, dy] of OFFSETS) sample(column + dx, row + dy, sum);
+			const shadow = sum[0] / 5 / 255;
+			let red = sum[1] / 5 * .0078125 + shadow;
+			let green = sum[2] / 5 * .0078125 + shadow;
+			let blue = sum[3] / 5 * .0078125 + shadow;
+			const largest = Math.max(red, green, blue);
+			if (largest > 1) {
+				red /= largest;
+				green /= largest;
+				blue /= largest;
+			}
+			const o = (column + row * columns) * 3;
+			out[o] = red;
+			out[o + 1] = green;
+			out[o + 2] = blue;
+		}
+		return out;
 	}
 	/**
 	* Create ShadowMap data (only used to render shadow on Entities)
@@ -16676,17 +16882,21 @@ var GND = class {
 	/**
 	* Compile GND file
 	*
-	* @param {number} WATER_LEVEL
-	* @param {number} WATER_HEIGHT
+	* @param {object} waterInfo - the map's water: zones (level, waveHeight) split in splitWidth x splitHeight
 	* @return object export
 	*/
-	compile(WATER_LEVEL, WATER_HEIGHT) {
+	compile(waterInfo) {
 		const width = this.width, height = this.height;
 		const surfaces = this.surfaces, tiles = this.tiles;
 		const normals = this.getSmoothNormal();
 		let tile, cell_a, cell_b, n, h_a, h_b;
 		let x, y;
-		const water = [], mesh = [];
+		const zones = waterInfo.zones && waterInfo.zones.length ? waterInfo.zones : [waterInfo];
+		const columns = zones.length > 1 ? waterInfo.splitWidth : 1;
+		const rows = zones.length > 1 ? waterInfo.splitHeight : 1;
+		const zoneWidth = Math.max(1, Math.floor(width / columns)), zoneHeight = Math.max(1, Math.floor(height / rows));
+		const waterZone = (column, row) => Math.min(Math.floor(column / zoneWidth), columns - 1) + Math.min(Math.floor(row / zoneHeight), rows - 1) * columns;
+		const water = zones.map(() => []), mesh = [];
 		const l = {};
 		const lightmap = this.createLightmapImage();
 		const l_count_w = Math.round(Math.sqrt(this.lightmap.count));
@@ -16706,22 +16916,34 @@ var GND = class {
 				tile = tiles[cell_a.tile_up];
 				n = normals[x + y * width];
 				lightmap_atlas(tile.light);
-				mesh.push((x + 0) * 2, h_a[0], (y + 0) * 2, n[0][0], n[0][1], n[0][2], tile.u1, tile.v1, l.u1, l.v1, (x + .5) / width, (y + .5) / height, (x + 1) * 2, h_a[1], (y + 0) * 2, n[1][0], n[1][1], n[1][2], tile.u2, tile.v2, l.u2, l.v1, (x + 1.5) / width, (y + .5) / height, (x + 1) * 2, h_a[3], (y + 1) * 2, n[2][0], n[2][1], n[2][2], tile.u4, tile.v4, l.u2, l.v2, (x + 1.5) / width, (y + 1.5) / height, (x + 1) * 2, h_a[3], (y + 1) * 2, n[2][0], n[2][1], n[2][2], tile.u4, tile.v4, l.u2, l.v2, (x + 1.5) / width, (y + 1.5) / height, (x + 0) * 2, h_a[2], (y + 1) * 2, n[3][0], n[3][1], n[3][2], tile.u3, tile.v3, l.u1, l.v2, (x + .5) / width, (y + 1.5) / height, (x + 0) * 2, h_a[0], (y + 0) * 2, n[0][0], n[0][1], n[0][2], tile.u1, tile.v1, l.u1, l.v1, (x + .5) / width, (y + .5) / height);
-				if (h_a[0] > WATER_LEVEL - WATER_HEIGHT || h_a[1] > WATER_LEVEL - WATER_HEIGHT || h_a[2] > WATER_LEVEL - WATER_HEIGHT || h_a[3] > WATER_LEVEL - WATER_HEIGHT) water.push((x + 0) * 2, WATER_LEVEL, (y + 0) * 2, (x + 0) % 5 / 5, (y + 0) % 5 / 5, (x + 1) * 2, WATER_LEVEL, (y + 0) * 2, (x + 1) % 5 / 5 || 1, (y + 0) % 5 / 5, (x + 1) * 2, WATER_LEVEL, (y + 1) * 2, (x + 1) % 5 / 5 || 1, (y + 1) % 5 / 5 || 1, (x + 1) * 2, WATER_LEVEL, (y + 1) * 2, (x + 1) % 5 / 5 || 1, (y + 1) % 5 / 5 || 1, (x + 0) * 2, WATER_LEVEL, (y + 1) * 2, (x + 0) % 5 / 5, (y + 1) % 5 / 5 || 1, (x + 0) * 2, WATER_LEVEL, (y + 0) * 2, (x + 0) % 5 / 5, (y + 0) % 5 / 5);
+				mesh.push((x + 0) * 2, h_a[0], (y + 0) * 2, n[0][0], n[0][1], n[0][2], tile.u1, tile.v1, l.u1, l.v1, (x + .5) / width, (y + .5) / height, (x + 1) * 2, h_a[1], (y + 0) * 2, n[1][0], n[1][1], n[1][2], tile.u2, tile.v2, l.u2, l.v1, (x + 1.5) / width, (y + .5) / height, (x + 0) * 2, h_a[2], (y + 1) * 2, n[3][0], n[3][1], n[3][2], tile.u3, tile.v3, l.u1, l.v2, (x + .5) / width, (y + 1.5) / height, (x + 1) * 2, h_a[1], (y + 0) * 2, n[1][0], n[1][1], n[1][2], tile.u2, tile.v2, l.u2, l.v1, (x + 1.5) / width, (y + .5) / height, (x + 1) * 2, h_a[3], (y + 1) * 2, n[2][0], n[2][1], n[2][2], tile.u4, tile.v4, l.u2, l.v2, (x + 1.5) / width, (y + 1.5) / height, (x + 0) * 2, h_a[2], (y + 1) * 2, n[3][0], n[3][1], n[3][2], tile.u3, tile.v3, l.u1, l.v2, (x + .5) / width, (y + 1.5) / height);
+				const zone = waterZone(x, y);
+				const zoneLevel = zones[zone].level;
+				const reach = zoneLevel - Math.abs(zones[zone].waveHeight);
+				const lowest = Math.max(h_a[0], h_a[1], h_a[2], h_a[3]);
+				if (lowest > reach) {
+					const u0 = (x & 3) * .25, v0 = (y & 3) * .25;
+					const u1 = u0 + .25, v1 = v0 + .25;
+					const diagonal = x + y;
+					const x0 = x * 2, x1 = (x + 1) * 2, z0 = y * 2, z1 = (y + 1) * 2;
+					water[zone].push(x0, zoneLevel, z0, u0, v0, lowest, diagonal, x1, zoneLevel, z0, u1, v0, lowest, diagonal, x1, zoneLevel, z1, u1, v1, lowest, diagonal, x1, zoneLevel, z1, u1, v1, lowest, diagonal, x0, zoneLevel, z1, u0, v1, lowest, diagonal, x0, zoneLevel, z0, u0, v0, lowest, diagonal);
+				}
 			}
 			if (cell_a.tile_front > -1 && y + 1 < height) {
 				tile = tiles[cell_a.tile_front];
 				cell_b = surfaces[x + (y + 1) * width];
 				h_b = cell_b.height;
 				lightmap_atlas(tile.light);
-				mesh.push((x + 0) * 2, h_b[0], (y + 1) * 2, 0, 0, 1, tile.u3, tile.v3, l.u1, l.v2, 0, 0, (x + 1) * 2, h_a[3], (y + 1) * 2, 0, 0, 1, tile.u2, tile.v2, l.u2, l.v1, 0, 0, (x + 1) * 2, h_b[1], (y + 1) * 2, 0, 0, 1, tile.u4, tile.v4, l.u2, l.v2, 0, 0, (x + 0) * 2, h_b[0], (y + 1) * 2, 0, 0, 1, tile.u3, tile.v3, l.u1, l.v2, 0, 0, (x + 1) * 2, h_a[3], (y + 1) * 2, 0, 0, 1, tile.u2, tile.v2, l.u2, l.v1, 0, 0, (x + 0) * 2, h_a[2], (y + 1) * 2, 0, 0, 1, tile.u1, tile.v1, l.u1, l.v1, 0, 0);
+				const frontNormal = h_b[0] <= h_a[2] ? -1 : 1;
+				mesh.push((x + 0) * 2, h_b[0], (y + 1) * 2, 0, 0, frontNormal, tile.u3, tile.v3, l.u1, l.v2, (x + .5) / width, (y + 1.5) / height, (x + 1) * 2, h_a[3], (y + 1) * 2, 0, 0, frontNormal, tile.u2, tile.v2, l.u2, l.v1, (x + 1.5) / width, (y + 1.5) / height, (x + 1) * 2, h_b[1], (y + 1) * 2, 0, 0, frontNormal, tile.u4, tile.v4, l.u2, l.v2, (x + 1.5) / width, (y + 1.5) / height, (x + 0) * 2, h_b[0], (y + 1) * 2, 0, 0, frontNormal, tile.u3, tile.v3, l.u1, l.v2, (x + .5) / width, (y + 1.5) / height, (x + 1) * 2, h_a[3], (y + 1) * 2, 0, 0, frontNormal, tile.u2, tile.v2, l.u2, l.v1, (x + 1.5) / width, (y + 1.5) / height, (x + 0) * 2, h_a[2], (y + 1) * 2, 0, 0, frontNormal, tile.u1, tile.v1, l.u1, l.v1, (x + .5) / width, (y + 1.5) / height);
 			}
 			if (cell_a.tile_right > -1 && x + 1 < width) {
 				tile = tiles[cell_a.tile_right];
 				cell_b = surfaces[x + 1 + y * width];
 				h_b = cell_b.height;
 				lightmap_atlas(tile.light);
-				mesh.push((x + 1) * 2, h_a[1], (y + 0) * 2, 1, 0, 0, tile.u2, tile.v2, l.u2, l.v1, 0, 0, (x + 1) * 2, h_a[3], (y + 1) * 2, 1, 0, 0, tile.u1, tile.v1, l.u1, l.v1, 0, 0, (x + 1) * 2, h_b[0], (y + 0) * 2, 1, 0, 0, tile.u4, tile.v4, l.u2, l.v2, 0, 0, (x + 1) * 2, h_b[0], (y + 0) * 2, 1, 0, 0, tile.u4, tile.v4, l.u2, l.v2, 0, 0, (x + 1) * 2, h_b[2], (y + 1) * 2, 1, 0, 0, tile.u3, tile.v3, l.u1, l.v2, 0, 0, (x + 1) * 2, h_a[3], (y + 1) * 2, 1, 0, 0, tile.u1, tile.v1, l.u1, l.v1, 0, 0);
+				const rightNormal = h_b[0] <= h_a[2] ? -1 : 1;
+				mesh.push((x + 1) * 2, h_a[1], (y + 0) * 2, rightNormal, 0, 0, tile.u2, tile.v2, l.u2, l.v1, (x + 1.5) / width, (y + .5) / height, (x + 1) * 2, h_a[3], (y + 1) * 2, rightNormal, 0, 0, tile.u1, tile.v1, l.u1, l.v1, (x + 1.5) / width, (y + 1.5) / height, (x + 1) * 2, h_b[0], (y + 0) * 2, rightNormal, 0, 0, tile.u4, tile.v4, l.u2, l.v2, (x + 1.5) / width, (y + .5) / height, (x + 1) * 2, h_b[0], (y + 0) * 2, rightNormal, 0, 0, tile.u4, tile.v4, l.u2, l.v2, (x + 1.5) / width, (y + .5) / height, (x + 1) * 2, h_b[2], (y + 1) * 2, rightNormal, 0, 0, tile.u3, tile.v3, l.u1, l.v2, (x + 1.5) / width, (y + 1.5) / height, (x + 1) * 2, h_a[3], (y + 1) * 2, rightNormal, 0, 0, tile.u1, tile.v1, l.u1, l.v1, (x + 1.5) / width, (y + 1.5) / height);
 			}
 		}
 		return {
@@ -16734,13 +16956,13 @@ var GND = class {
 			shadowMap: this.createShadowmapData(),
 			mesh: new Float32Array(mesh),
 			meshVertCount: mesh.length / 12,
-			waterMesh: new Float32Array(water),
-			waterVertCount: water.length / 5
+			waterMesh: new Float32Array(water.flat()),
+			waterVertCount: water.reduce((count, list) => count + list.length, 0) / 7,
+			waterRanges: water.map((list, i) => [water.slice(0, i).reduce((count, other) => count + other.length, 0) / 7, list.length / 7])
 		};
 	}
 };
-//#endregion
-//#region src/Loaders/Altitude.js
+// src/Loaders/Altitude.js
 /**
 * Loaders/Altitude.js
 *
@@ -16778,16 +17000,16 @@ var GAT = class GAT {
 		5: GAT.TYPE.SNIPABLE,
 		6: GAT.TYPE.WALKABLE | GAT.TYPE.SNIPABLE,
 		[-1]: GAT.TYPE.NONE,
-		[2147483648]: GAT.TYPE.WALKABLE | GAT.TYPE.SNIPABLE,
-		[2147483649]: GAT.TYPE.NONE,
-		[2147483650]: GAT.TYPE.WALKABLE | GAT.TYPE.SNIPABLE,
-		[2147483651]: GAT.TYPE.WALKABLE | GAT.TYPE.SNIPABLE | GAT.TYPE.WATER,
-		[2147483652]: GAT.TYPE.NONE,
-		[2147483653]: GAT.TYPE.WALKABLE | GAT.TYPE.SNIPABLE,
-		[2147483654]: GAT.TYPE.WALKABLE | GAT.TYPE.SNIPABLE,
-		[2147483655]: GAT.TYPE.NONE,
-		[2147483656]: GAT.TYPE.NONE,
-		[2147483657]: GAT.TYPE.NONE
+		[0x80000000]: GAT.TYPE.WALKABLE | GAT.TYPE.SNIPABLE,
+		[0x80000001]: GAT.TYPE.NONE,
+		[0x80000002]: GAT.TYPE.WALKABLE | GAT.TYPE.SNIPABLE,
+		[0x80000003]: GAT.TYPE.WALKABLE | GAT.TYPE.SNIPABLE | GAT.TYPE.WATER,
+		[0x80000004]: GAT.TYPE.NONE,
+		[0x80000005]: GAT.TYPE.WALKABLE | GAT.TYPE.SNIPABLE,
+		[0x80000006]: GAT.TYPE.WALKABLE | GAT.TYPE.SNIPABLE,
+		[0x80000007]: GAT.TYPE.NONE,
+		[0x80000008]: GAT.TYPE.NONE,
+		[0x80000009]: GAT.TYPE.NONE
 	};
 	constructor(data) {
 		if (data) this.load(data);
@@ -16829,8 +17051,7 @@ var GAT = class GAT {
 		};
 	}
 };
-//#endregion
-//#region src/Loaders/Model.js
+// src/Loaders/Model.js
 /**
 * Loaders/Model.js
 *
@@ -16845,11 +17066,11 @@ var GAT = class GAT {
 */
 var vec3 = gl_matrix_default.vec3;
 var mat3 = gl_matrix_default.mat3;
-var mat4 = gl_matrix_default.mat4;
+var mat4$1 = gl_matrix_default.mat4;
 var Box = class {
 	constructor() {
-		this.max = vec3.fromValues(-Infinity, -Infinity, -Infinity);
-		this.min = vec3.fromValues(Infinity, Infinity, Infinity);
+		this.max = vec3.fromValues(-1e400, -1e400, -1e400);
+		this.min = vec3.fromValues(1e400, 1e400, 1e400);
 		this.offset = vec3.create();
 		this.range = vec3.create();
 		this.center = vec3.create();
@@ -16956,9 +17177,9 @@ var Node = class {
 				tvertices[j + 1] = fp.readUByte() / 255;
 				tvertices[j + 2] = fp.readUByte() / 255;
 				tvertices[j + 3] = fp.readUByte() / 255;
-			}
-			tvertices[j + 4] = fp.readFloat() * .98 + .01;
-			tvertices[j + 5] = fp.readFloat() * .98 + .01;
+			} else tvertices[j + 0] = tvertices[j + 1] = tvertices[j + 2] = tvertices[j + 3] = 1;
+			tvertices[j + 4] = fp.readFloat();
+			tvertices[j + 5] = fp.readFloat();
 		}
 		count = fp.readLong();
 		const faces = new Array(count);
@@ -17042,7 +17263,7 @@ var Node = class {
 			}
 		}
 		this.box = new RSM.Box();
-		this.matrix = mat4.create();
+		this.matrix = mat4$1.create();
 		this.textures = textures;
 		this.vertices = vertices;
 		this.tvertices = tvertices;
@@ -17062,18 +17283,19 @@ var Node = class {
 		const v = vec3.create();
 		const box = this.box;
 		const nodes = this.main.nodes;
-		const matrix = mat4.create();
+		const matrix = mat4$1.create();
 		const vertices = this.vertices;
 		const max = Math.max, min = Math.min;
 		let x, y, z;
-		mat4.copy(this.matrix, _matrix);
-		mat4.translate(this.matrix, this.matrix, this.pos);
-		if (!this.rotKeyframes.length) mat4.rotate(this.matrix, this.matrix, this.rotangle, this.rotaxis);
-		else mat4.rotateQuat(this.matrix, this.matrix, this.rotKeyframes[0].q);
-		mat4.scale(this.matrix, this.matrix, this.scale);
-		mat4.copy(matrix, this.matrix);
-		if (!this.is_only) mat4.translate(matrix, matrix, this.offset);
-		mat4.multiply(matrix, matrix, mat3.toMat4(this.mat3));
+		mat4$1.copy(this.matrix, _matrix);
+		if (this.baseMatrix) mat4$1.multiply(this.matrix, this.matrix, this.baseMatrix);
+		mat4$1.translate(this.matrix, this.matrix, this.pos);
+		if (!this.rotKeyframes.length) mat4$1.rotate(this.matrix, this.matrix, this.rotangle, this.rotaxis);
+		else mat4$1.rotateQuat(this.matrix, this.matrix, this.rotKeyframes[0].q);
+		mat4$1.scale(this.matrix, this.matrix, this.scale);
+		mat4$1.copy(matrix, this.matrix);
+		if (!this.is_only) mat4$1.translate(matrix, matrix, this.offset);
+		mat4$1.multiply(matrix, matrix, mat3.toMat4(this.mat3));
 		for (i = 0, count = vertices.length; i < count; ++i) {
 			x = vertices[i][0];
 			y = vertices[i][1];
@@ -17091,7 +17313,10 @@ var Node = class {
 			box.range[i] = (box.max[i] - box.min[i]) / 2;
 			box.center[i] = box.min[i] + box.range[i];
 		}
-		for (i = 0, count = nodes.length; i < count; ++i) if (nodes[i].parentname === this.name && this.name !== this.parentname) nodes[i].calcBoundingBox(this.matrix);
+		for (i = 0, count = nodes.length; i < count; ++i) {
+			if (this.absoluteTransform) break;
+			if (nodes[i].parentname === this.name && this.name !== this.parentname) nodes[i].calcBoundingBox(this.matrix);
+		}
 	}
 	/**
 	* Compile Node
@@ -17099,8 +17324,8 @@ var Node = class {
 	* @param {mat4} instance_matrix
 	*/
 	compile(instance_matrix) {
-		const modelViewMat = mat4.create();
-		const normalMat = mat4.create();
+		const modelViewMat = mat4$1.create();
+		const normalMat = mat4$1.create();
 		const textures = this.textures;
 		const faces = this.faces;
 		const vertices = this.vertices;
@@ -17109,18 +17334,18 @@ var Node = class {
 		const shadeGroup = new Array(32);
 		const shadeGroupUsed = new Array(32);
 		let i, x, y, z, count;
-		const matrix = mat4.create();
-		mat4.identity(matrix);
-		mat4.translate(matrix, matrix, [
+		const matrix = mat4$1.create();
+		mat4$1.identity(matrix);
+		mat4$1.translate(matrix, matrix, [
 			-this.main.box.center[0],
 			-this.main.box.max[1],
 			-this.main.box.center[2]
 		]);
-		mat4.multiply(matrix, matrix, this.matrix);
-		if (!this.is_only) mat4.translate(matrix, matrix, this.offset);
-		mat4.multiply(matrix, matrix, mat3.toMat4(this.mat3));
-		mat4.multiply(modelViewMat, instance_matrix, matrix);
-		mat4.extractRotation(normalMat, modelViewMat);
+		mat4$1.multiply(matrix, matrix, this.matrix);
+		if (!this.is_only) mat4$1.translate(matrix, matrix, this.offset);
+		mat4$1.multiply(matrix, matrix, mat3.toMat4(this.mat3));
+		mat4$1.multiply(modelViewMat, instance_matrix, matrix);
+		mat4$1.extractRotation(normalMat, modelViewMat);
 		count = vertices.length;
 		const vert = new Float32Array(count * 3);
 		for (i = 0; i < count; ++i) {
@@ -17160,8 +17385,8 @@ var Node = class {
 	* @param {number} animLen - Total animation length
 	*/
 	compileAtFrame(instance_matrix, frame, animLen) {
-		const modelViewMat = mat4.create();
-		const normalMat = mat4.create();
+		const modelViewMat = mat4$1.create();
+		const normalMat = mat4$1.create();
 		const textures = this.textures;
 		const faces = this.faces;
 		const vertices = this.vertices;
@@ -17170,30 +17395,31 @@ var Node = class {
 		const shadeGroup = new Array(32);
 		const shadeGroupUsed = new Array(32);
 		let i, x, y, z, count;
-		const matrix = mat4.create();
-		mat4.identity(matrix);
-		mat4.translate(matrix, matrix, [
+		const matrix = mat4$1.create();
+		mat4$1.identity(matrix);
+		mat4$1.translate(matrix, matrix, [
 			-this.main.box.center[0],
 			-this.main.box.max[1],
 			-this.main.box.center[2]
 		]);
-		const nodeMatrix = mat4.create();
-		mat4.identity(nodeMatrix);
+		const nodeMatrix = mat4$1.create();
+		mat4$1.identity(nodeMatrix);
+		if (this.baseMatrix) mat4$1.multiply(nodeMatrix, nodeMatrix, this.baseMatrix);
 		const animPos = getPositionAtFrame(this.posKeyframes, frame, animLen);
-		if (animPos) mat4.translate(nodeMatrix, nodeMatrix, animPos);
-		else mat4.translate(nodeMatrix, nodeMatrix, this.pos);
+		if (animPos) mat4$1.translate(nodeMatrix, nodeMatrix, animPos);
+		else mat4$1.translate(nodeMatrix, nodeMatrix, this.pos);
 		const animRot = getRotationAtFrame(this.rotKeyframes, frame, animLen);
-		if (animRot) mat4.rotateQuat(nodeMatrix, nodeMatrix, animRot);
-		else if (this.rotKeyframes && this.rotKeyframes.length > 0) mat4.rotateQuat(nodeMatrix, nodeMatrix, this.rotKeyframes[0].q);
-		else mat4.rotate(nodeMatrix, nodeMatrix, this.rotangle, this.rotaxis);
+		if (animRot) mat4$1.rotateQuat(nodeMatrix, nodeMatrix, animRot);
+		else if (this.rotKeyframes && this.rotKeyframes.length > 0) mat4$1.rotateQuat(nodeMatrix, nodeMatrix, this.rotKeyframes[0].q);
+		else mat4$1.rotate(nodeMatrix, nodeMatrix, this.rotangle, this.rotaxis);
 		const animScale = getScaleAtFrame(this.scaleKeyFrames, frame, animLen);
-		if (animScale) mat4.scale(nodeMatrix, nodeMatrix, animScale);
-		else mat4.scale(nodeMatrix, nodeMatrix, this.scale);
-		mat4.multiply(matrix, matrix, nodeMatrix);
-		if (!this.is_only) mat4.translate(matrix, matrix, this.offset);
-		mat4.multiply(matrix, matrix, mat3.toMat4(this.mat3));
-		mat4.multiply(modelViewMat, instance_matrix, matrix);
-		mat4.extractRotation(normalMat, modelViewMat);
+		if (animScale) mat4$1.scale(nodeMatrix, nodeMatrix, animScale);
+		else mat4$1.scale(nodeMatrix, nodeMatrix, this.scale);
+		mat4$1.multiply(matrix, matrix, nodeMatrix);
+		if (!this.is_only) mat4$1.translate(matrix, matrix, this.offset);
+		mat4$1.multiply(matrix, matrix, mat3.toMat4(this.mat3));
+		mat4$1.multiply(modelViewMat, instance_matrix, matrix);
+		mat4$1.extractRotation(normalMat, modelViewMat);
 		count = vertices.length;
 		const vert = new Float32Array(count * 3);
 		for (i = 0; i < count; ++i) {
@@ -17305,6 +17531,7 @@ var Node = class {
 		const textures = this.textures;
 		const tver = this.tvertices;
 		const alpha = this.main.alpha;
+		const shadeType = this.main.shadeType;
 		const offset = [];
 		let face, idx, tidx, out;
 		for (i = 0, count = textures.length; i < count; ++i) offset[textures[i]] = 0;
@@ -17326,7 +17553,7 @@ var Node = class {
 				out[o + 5] = norm[k + 2];
 				out[o + 6] = tver[b + 4];
 				out[o + 7] = tver[b + 5];
-				out[o + 8] = alpha;
+				out[o + 8] = RSM.vertexAlpha(alpha, tver, tidx[j], shadeType);
 			}
 			offset[t] = o;
 		}
@@ -17344,6 +17571,7 @@ var Node = class {
 		const textures = this.textures;
 		const tver = this.tvertices;
 		const alpha = this.main.alpha;
+		const shadeType = this.main.shadeType;
 		const offset = [];
 		let norm, face, idx, tidx, out;
 		for (i = 0, count = textures.length; i < count; ++i) offset[textures[i]] = 0;
@@ -17366,7 +17594,7 @@ var Node = class {
 				out[o + 5] = norm[a + 2];
 				out[o + 6] = tver[b + 4];
 				out[o + 7] = tver[b + 5];
-				out[o + 8] = alpha;
+				out[o + 8] = RSM.vertexAlpha(alpha, tver, tidx[j], shadeType);
 			}
 			offset[t] = o;
 		}
@@ -17394,6 +17622,22 @@ var RSM = class RSM {
 	*/
 	static Box = Box;
 	/**
+	* A mesh vertex's alpha, carrying C3dNode::Prepare's half light: a lit (flat or smooth) model takes
+	* half the light at a texture vertex whose colour is not 0. The model shaders read an alpha of 1.5 or
+	* more as that flag (alpha + 2), which keeps the mesh at 9 floats a vertex.
+	*
+	* @param {number} alpha model alpha (0-1)
+	* @param {Float32Array} tvertices texture vertices, 6 floats each (colour bytes / 255, u, v)
+	* @param {number} index texture vertex index
+	* @param {number} shadeType RSM.SHADING
+	* @returns {number}
+	*/
+	static vertexAlpha(alpha, tvertices, index, shadeType) {
+		const b = index * 6;
+		const coloured = tvertices[b] || tvertices[b + 1] || tvertices[b + 2] || tvertices[b + 3];
+		return shadeType !== RSM.SHADING.NONE && coloured ? alpha + 2 : alpha;
+	}
+	/**
 	* Loading RSM file
 	*
 	* @param {ArrayBuffer} data
@@ -17407,7 +17651,13 @@ var RSM = class RSM {
 		const fp = new BinaryReader(data);
 		const header = fp.readBinaryString(4);
 		if (header !== "GRSM" && header !== "GRSX") throw new Error(`RSM::load() - Incorrect header "${header}", must be "GRSM"`);
-		this.version = fp.readByte() + fp.readByte() / 10;
+		const major = fp.readByte();
+		const minor = fp.readByte();
+		this.version = major + minor / 10;
+		if (major === 2) {
+			this.loadRsm2(fp, minor);
+			return;
+		}
 		this.animLen = fp.readLong();
 		this.shadeType = fp.readLong();
 		this.main_node = null;
@@ -17431,6 +17681,7 @@ var RSM = class RSM {
 		}
 		count = fp.readLong();
 		const nodes = new Array(count);
+		if (nodes.length === 0) throw new Error("RSM::load() - Model contains no nodes");
 		for (i = 0; i < count; ++i) {
 			nodes[i] = new RSM.Node(this, fp, count === 1);
 			if (mainNodeName && nodes[i].name === mainNodeName) this.main_node = nodes[i];
@@ -17490,6 +17741,238 @@ var RSM = class RSM {
 		this.calcBoundingBox();
 	}
 	/**
+	* Load an RSM2 model.
+	*
+	* RSM2 stores an absolute 3x4 world transform per node and uses
+	* length-prefixed strings. Versions 2.2 and 2.3 also use different face
+	* encodings, so they cannot be parsed by the legacy Node constructor.
+	* The transform is baked into the vertices here while retaining the
+	* existing Node/renderer mesh API.
+	*
+	* @param {object} fp BinaryReader
+	* @param {number} minor RSM2 minor version
+	*/
+	loadRsm2(fp, minor) {
+		let i;
+		const readString = () => fp.readBinaryString(fp.readLong());
+		this.animLen = fp.readLong();
+		this.shadeType = fp.readLong();
+		this.alpha = fp.readUByte() / 255;
+		this.frameRatePerSecond = fp.readFloat();
+		const sharedTextures = [];
+		if (minor <= 2) {
+			const textureCount = fp.readLong();
+			for (i = 0; i < textureCount; i++) sharedTextures.push(readString());
+		}
+		const rootNodeCount = fp.readLong();
+		const rootNodeNames = new Array(rootNodeCount);
+		for (i = 0; i < rootNodeCount; i++) rootNodeNames[i] = readString();
+		const nodeCount = fp.readLong();
+		const nodes = new Array(nodeCount);
+		const allTextures = sharedTextures.slice();
+		const addTexture = (texture) => {
+			let index = allTextures.indexOf(texture);
+			if (index === -1) {
+				index = allTextures.length;
+				allTextures.push(texture);
+			}
+			return index;
+		};
+		for (i = 0; i < nodeCount; i++) {
+			const name = readString();
+			const parentname = readString();
+			const textureCount = fp.readLong();
+			const nodeTextures = new Array(textureCount);
+			for (let j = 0; j < textureCount; j++) {
+				const texture = minor <= 2 ? sharedTextures[fp.readLong()] : readString();
+				nodeTextures[j] = addTexture(texture || "");
+			}
+			const transform = new Array(12);
+			for (let j = 0; j < transform.length; j++) transform[j] = fp.readFloat();
+			const vertexCount = fp.readLong();
+			const vertices = new Array(vertexCount);
+			for (let j = 0; j < vertexCount; j++) {
+				const x = fp.readFloat();
+				const y = fp.readFloat();
+				const z = fp.readFloat();
+				vertices[j] = [
+					x,
+					y,
+					z
+				];
+			}
+			const tvertexCount = fp.readLong();
+			const tvertices = new Float32Array(tvertexCount * 6);
+			for (let j = 0; j < tvertexCount; j++) {
+				const offset = j * 6;
+				tvertices[offset + 0] = fp.readUByte() / 255;
+				tvertices[offset + 1] = fp.readUByte() / 255;
+				tvertices[offset + 2] = fp.readUByte() / 255;
+				tvertices[offset + 3] = fp.readUByte() / 255;
+				tvertices[offset + 4] = fp.readFloat();
+				tvertices[offset + 5] = fp.readFloat();
+			}
+			const faceCount = fp.readLong();
+			const faces = new Array(faceCount);
+			for (let j = 0; j < faceCount; j++) {
+				let faceLength = 24;
+				if (minor >= 2) faceLength = fp.readLong();
+				const face = {
+					vertidx: [
+						fp.readUShort(),
+						fp.readUShort(),
+						fp.readUShort()
+					],
+					tvertidx: [
+						fp.readUShort(),
+						fp.readUShort(),
+						fp.readUShort()
+					],
+					texid: fp.readUShort(),
+					padding: fp.readUShort(),
+					twoSide: fp.readLong(),
+					smoothGroup: 0
+				};
+				if (minor === 1 || minor >= 2) face.smoothGroup = fp.readLong();
+				const consumed = minor >= 2 ? 24 : 24;
+				if (minor >= 2 && faceLength > consumed) fp.seek(faceLength - consumed, SEEK_CUR);
+				faces[j] = face;
+			}
+			const scaleCount = fp.readLong();
+			const scaleKeyFrames = new Array(scaleCount);
+			for (let j = 0; j < scaleCount; j++) scaleKeyFrames[j] = {
+				Frame: fp.readLong(),
+				Scale: [
+					fp.readFloat(),
+					fp.readFloat(),
+					fp.readFloat()
+				],
+				Data: fp.readFloat()
+			};
+			const rotationCount = fp.readLong();
+			const rotationKeyFrames = new Array(rotationCount);
+			for (let j = 0; j < rotationCount; j++) rotationKeyFrames[j] = {
+				frame: fp.readLong(),
+				q: [
+					fp.readFloat(),
+					fp.readFloat(),
+					fp.readFloat(),
+					fp.readFloat()
+				]
+			};
+			const positionCount = fp.readLong();
+			const positionKeyFrames = new Array(positionCount);
+			for (let j = 0; j < positionCount; j++) positionKeyFrames[j] = {
+				frame: fp.readLong(),
+				px: fp.readFloat(),
+				py: fp.readFloat(),
+				pz: fp.readFloat(),
+				Data: fp.readLong()
+			};
+			const textureAnimations = {};
+			if (minor === 3) {
+				const uvAnimationCount = fp.readLong();
+				for (let j = 0; j < uvAnimationCount; j++) {
+					const slot = fp.readLong();
+					const channels = textureAnimations[slot] || (textureAnimations[slot] = {});
+					const typeCount = fp.readLong();
+					for (let k = 0; k < typeCount; k++) {
+						const channel = fp.readLong();
+						const keys = channels[channel] || (channels[channel] = []);
+						const keyCount = fp.readLong();
+						for (let key = 0; key < keyCount; key++) keys.push({
+							frame: fp.readLong(),
+							value: fp.readFloat()
+						});
+					}
+				}
+			}
+			const node = Object.create(Node.prototype);
+			node.main = this;
+			node.is_only = true;
+			node.name = name;
+			node.parentname = parentname || null;
+			node.textures = nodeTextures;
+			node.mat3 = [
+				1,
+				0,
+				0,
+				0,
+				1,
+				0,
+				0,
+				0,
+				1
+			];
+			node.offset = [
+				0,
+				0,
+				0
+			];
+			node.pos = [
+				0,
+				0,
+				0
+			];
+			node.rotangle = 0;
+			node.rotaxis = [
+				0,
+				0,
+				0
+			];
+			node.scale = [
+				1,
+				1,
+				1
+			];
+			node.flip = [
+				1,
+				-1,
+				1
+			];
+			node.box = new RSM.Box();
+			node.matrix = mat4$1.create();
+			node.vertices = vertices;
+			node.tvertices = tvertices;
+			node.faces = faces;
+			node.rotKeyframes = rotationKeyFrames;
+			node.posKeyframes = positionKeyFrames;
+			node.scaleKeyFrames = scaleKeyFrames;
+			node.textureKeyFrameGroup = [];
+			node.textureAnimations = textureAnimations;
+			node.absoluteTransform = true;
+			node.baseMatrix = mat4$1.create();
+			node.baseMatrix[0] = transform[0];
+			node.baseMatrix[1] = transform[1];
+			node.baseMatrix[2] = transform[2];
+			node.baseMatrix[4] = transform[3];
+			node.baseMatrix[5] = transform[4];
+			node.baseMatrix[6] = transform[5];
+			node.baseMatrix[8] = transform[6];
+			node.baseMatrix[9] = transform[7];
+			node.baseMatrix[10] = transform[8];
+			node.baseMatrix[12] = transform[9];
+			node.baseMatrix[13] = transform[10];
+			node.baseMatrix[14] = transform[11];
+			nodes[i] = node;
+		}
+		if (fp.offset + 4 <= fp.length) {
+			const volumeBoxCount = fp.readLong();
+			const remaining = fp.length - fp.offset;
+			const volumeBoxSize = remaining === volumeBoxCount * 40 || remaining < volumeBoxCount * 232 ? 40 : 232;
+			if (volumeBoxCount >= 0 && fp.offset + volumeBoxCount * volumeBoxSize <= fp.length) fp.seek(volumeBoxCount * volumeBoxSize, SEEK_CUR);
+		}
+		this.textures = allTextures;
+		this.nodes = nodes;
+		if (nodes.length === 0) throw new Error("RSM::load() - Model contains no nodes");
+		this.main_node = rootNodeNames.map((name) => nodes.find((node) => node.name === name)).find(Boolean) || nodes[0];
+		this.posKeyframes = [];
+		this.volumebox = [];
+		this.instances = [];
+		this.box = new RSM.Box();
+		this.calcBoundingBox();
+	}
+	/**
 	* Create a model instance
 	*
 	* @param {object} model
@@ -17497,28 +17980,38 @@ var RSM = class RSM {
 	* @param {number} height
 	*/
 	createInstance(model, width, height) {
-		const matrix = mat4.create();
-		mat4.identity(matrix);
-		mat4.translate(matrix, matrix, [
+		const matrix = mat4$1.create();
+		mat4$1.identity(matrix);
+		mat4$1.translate(matrix, matrix, [
 			model.position[0] + width,
 			model.position[1],
 			model.position[2] + height
 		]);
-		mat4.rotateZ(matrix, matrix, model.rotation[2] / 180 * Math.PI);
-		mat4.rotateX(matrix, matrix, model.rotation[0] / 180 * Math.PI);
-		mat4.rotateY(matrix, matrix, model.rotation[1] / 180 * Math.PI);
-		mat4.scale(matrix, matrix, model.scale);
-		if (this.main_node.main.version >= 2.2) {
-			mat4.scale(matrix, matrix, this.main_node.flip);
-			mat4.translate(matrix, matrix, this.main_node.offset);
-			mat4.translate(matrix, matrix, [
+		mat4$1.rotateZ(matrix, matrix, model.rotation[2] / 180 * Math.PI);
+		mat4$1.rotateX(matrix, matrix, model.rotation[0] / 180 * Math.PI);
+		mat4$1.rotateY(matrix, matrix, model.rotation[1] / 180 * Math.PI);
+		mat4$1.scale(matrix, matrix, model.scale);
+		if (this.main_node.main.version >= 2) {
+			mat4$1.scale(matrix, matrix, this.main_node.flip);
+			mat4$1.translate(matrix, matrix, this.main_node.offset);
+			mat4$1.translate(matrix, matrix, [
 				0,
 				this.box.range[1],
 				0
 			]);
-			mat4.translate(matrix, matrix, this.box.offset);
+			mat4$1.translate(matrix, matrix, this.box.offset);
 		}
 		this.instances.push(matrix);
+		if (!this.instancePlayback) this.instancePlayback = [];
+		const speed = Number(model.animSpeed);
+		this.instancePlayback.push({
+			type: model.animType | 0,
+			speed: speed > 0 && speed <= 100 ? speed : 1
+		});
+		if (!this.instanceFlags) this.instanceFlags = [];
+		this.instanceFlags.push(model.UnknownByte ? 1 : 0);
+		if (!this.instanceColors) this.instanceColors = [];
+		this.instanceColors.push(model.UnknownByte2 === void 0 ? -1 : model.UnknownByte2);
 	}
 	/**
 	* Calculate model bounding box
@@ -17526,12 +18019,13 @@ var RSM = class RSM {
 	calcBoundingBox() {
 		let i, j;
 		const box = this.box;
-		const matrix = mat4.create();
+		const matrix = mat4$1.create();
 		const nodes = this.nodes;
 		const min = Math.min, max = Math.max;
 		const count = nodes.length;
-		mat4.identity(matrix);
-		this.main_node.calcBoundingBox(matrix);
+		mat4$1.identity(matrix);
+		if (this.main_node.absoluteTransform) for (j = 0; j < count; ++j) nodes[j].calcBoundingBox(matrix);
+		else this.main_node.calcBoundingBox(matrix);
 		for (i = 0; i < 3; ++i) {
 			for (j = 0; j < count; ++j) {
 				box.max[i] = max(box.max[i], nodes[j].box.max[i]);
@@ -17567,7 +18061,7 @@ var RSM = class RSM {
 		if (this._hasanimation) return true;
 		for (let i = 0; i < this.nodes.length; i++) {
 			const node = this.nodes[i];
-			if (node.rotKeyframes && node.rotKeyframes.length > 0 || node.posKeyframes && node.posKeyframes.length > 0 || node.scaleKeyFrames && node.scaleKeyFrames.length > 0) {
+			if (node.rotKeyframes && node.rotKeyframes.length > 0 || node.posKeyframes && node.posKeyframes.length > 0 || node.scaleKeyFrames && node.scaleKeyFrames.length > 0 || node.textureAnimations && Object.keys(node.textureAnimations).length > 0) {
 				this._hasanimation = true;
 				return true;
 			}
@@ -17720,8 +18214,19 @@ function getScaleAtFrame(keyframes, frame, animLen) {
 		prev.Scale[2] + (next.Scale[2] - prev.Scale[2]) * t
 	];
 }
-//#endregion
-//#region src/Loaders/Sprite.js
+/**
+* Lazily loads and returns the compiled WASM converter instance.
+* Returns null if WebAssembly is not supported or instantiation fails.
+* @returns {object|null}
+*/
+var getPaletteConvertWasm = createWasmLoader("AGFzbQEAAAABCQFgBX9/f39/AAMCAQAFAwEAAQcXAgZtZW1vcnkCAApjb252ZXJ0UGFsAAAKdwF1AQV/IANBAnQhCUEAIQUCQANAIAUgBE8NASABIAUgA2xqIQcgAiAEIAVrQQFrIAlsaiEIQQAhBgJAA0AgBiADTw0BIAggBkECdGogACAHIAZqLQAAQQJ0aigCADYCACAGQQFqIQYMAAsLIAVBAWohBQwACwsL", "paletteConvert");
+/**
+* Lazily loads and returns the compiled WASM converter instance.
+* Returns null if WebAssembly is not supported or instantiation fails.
+* @returns {object|null}
+*/
+var getSpriteCompileWasm = createWasmLoader("AGFzbQEAAAABJgRgCX9/f39/f39/fwBgB39/f39/f38AYAR/f39/AGAFf39/f38AAwUEAAECAwUDAQABB0wFBm1lbW9yeQIACmNvbXBpbGVQYWwAAAtjb21waWxlUmdiYQABEWZyYW1lUmdiYVRvQ2FudmFzAAIQZnJhbWVQYWxUb0NhbnZhcwADCqcEBIQBAQV/QQAhCQJAA0AgCSAETw0BIAEgCSADbGohCyACIAkgCGogBWwgB2pqIQxBACEKAkADQCAKIANPDQEgCyAKai0AACENIAAgDUECdGooAgBB/4F8RgRAIAwgCmpBADoAAAUgDCAKaiANOgAACyAKQQFqIQoMAAsLIAlBAWohCQwACwsLsQEBCX8gAkECdCEJQQAhBwJAA0AgByADTw0BIAAgAyAHa0EBayAJbGohCiABIAcgBmogBGwgBWpBAnRqIQtBACEIAkADQCAIIAJPDQEgCiAIQQJ0aiEMIAsgCEECdGohDSAMLQAAIQ4gDkUEQCANQQA2AgAFIA5BGHQgDC0AAUEQdHIgDC0AAkEIdCAMLQADcnIhDyANIA82AgALIAhBAWohCAwACwsgB0EBaiEHDAALCwuhAQEHfyACQQJ0IQZBACEEAkADQCAEIANPDQEgACAEIAZsaiEHIAEgAyAEa0EBayAGbGohCEEAIQUCQANAIAUgAk8NASAHIAVBAnRqKAIAIQkgCUH/AXFBGHQgCUGA/gNxQQh0ciAJQYCA/AdxQQh2IAlBgICAeHFBGHZyciEKIAggBUECdGogCjYCACAFQQFqIQUMAAsLIARBAWohBAwACwsLSQEEfyADIARsIQZBACEFAkADQCAFIAZPDQEgASAFai0AACEHIAAgB0ECdGooAgAhCCACIAVBAnRqIAg2AgAgBUEBaiEFDAALCws=", "spriteCompile");
+// src/Loaders/Sprite.js
 /**
 * Loaders/Sprite.js
 *
@@ -17756,6 +18261,7 @@ var SPR = class SPR {
 	rgba_count = 0;
 	rgba_index = 0;
 	palette = null;
+	_pal32Canvas = null;
 	frames = null;
 	/**
 	* Load a Sprite data
@@ -17763,6 +18269,7 @@ var SPR = class SPR {
 	* @param {ArrayBuffer} data - file content
 	*/
 	load(data) {
+		this._pal32Canvas = null;
 		this.fp = new BinaryReader(data);
 		this.header = this.fp.readBinaryString(2);
 		this.version = this.fp.readUByte() / 10 + this.fp.readUByte();
@@ -17861,12 +18368,12 @@ var SPR = class SPR {
 	*
 	* The exact byte layout depends on the chosen packing below.
 	*/
-	convert32bPal(pal, flip = false) {
+	convert32bPal(flip = false) {
 		const pal32 = /* @__PURE__ */ new Uint32Array(256);
 		for (let i = 0; i < 256; i++) {
-			const r = pal[i * 4 + 0];
-			const g = pal[i * 4 + 1];
-			const b = pal[i * 4 + 2];
+			const r = this.palette[i * 4 + 0];
+			const g = this.palette[i * 4 + 1];
+			const b = this.palette[i * 4 + 2];
 			const a = i === 0 ? 0 : 255;
 			if (flip === true) pal32[i] = a << 24 | b << 16 | g << 8 | r;
 			else pal32[i] = r << 24 | g << 16 | b << 8 | a;
@@ -17878,24 +18385,57 @@ var SPR = class SPR {
 	* (why keep palette for hat/weapon/shield/monster ?)
 	*/
 	switchToRGBA() {
-		const frames = this.frames, pal = this.palette;
-		const pal32 = this.convert32bPal(pal, false);
-		for (let i = 0; i < this.indexed_count; ++i) {
+		const frames = this.frames;
+		const pal32 = this.convert32bPal(false);
+		const wasmInstance = getPaletteConvertWasm();
+		if (wasmInstance) {
+			const memory = wasmInstance.exports.memory;
+			const convertPal = wasmInstance.exports.convertPal;
+			const palPtr = 0;
+			const srcPtr = 1024;
+			new Uint32Array(memory.buffer, palPtr, 256).set(pal32);
+			for (let i = 0; i < this.indexed_count; ++i) {
+				const frame = frames[i];
+				if (frame.type !== SPR.TYPE_PAL) continue;
+				const width = frame.width, height = frame.height;
+				const pixelCount = width * height;
+				if (pixelCount <= 0) {
+					frame.data = /* @__PURE__ */ new Uint8Array(0);
+					frame.type = SPR.TYPE_RGBA;
+					continue;
+				}
+				const dstPtr = srcPtr + pixelCount;
+				const totalBytesNeeded = dstPtr + pixelCount * 4;
+				if (memory.buffer.byteLength < totalBytesNeeded) try {
+					const additionalPages = Math.ceil((totalBytesNeeded - memory.buffer.byteLength) / 65536);
+					memory.grow(additionalPages);
+					new Uint32Array(memory.buffer, palPtr, 256).set(pal32);
+				} catch (_e) {
+					const frameWidth = frame.width, frameHeight = frame.height;
+					const data = frame.data;
+					const out = new Uint8Array(frameWidth * frameHeight * 4);
+					const out32 = new Uint32Array(out.buffer);
+					for (let y = 0; y < frameHeight; ++y) {
+						const srcRowStart = y * frameWidth;
+						const dstRowStart = (frameHeight - y - 1) * frameWidth;
+						for (let x = 0; x < frameWidth; ++x) out32[dstRowStart + x] = pal32[data[srcRowStart + x]];
+					}
+					frame.data = out;
+					frame.type = SPR.TYPE_RGBA;
+					continue;
+				}
+				new Uint8Array(memory.buffer, srcPtr, pixelCount).set(frame.data);
+				convertPal(palPtr, srcPtr, dstPtr, width, height);
+				frame.data = new Uint8Array(new Uint8Array(memory.buffer, dstPtr, pixelCount * 4));
+				frame.type = SPR.TYPE_RGBA;
+			}
+		} else for (let i = 0; i < this.indexed_count; ++i) {
 			const frame = frames[i];
 			if (frame.type !== SPR.TYPE_PAL) continue;
 			const width = frame.width, height = frame.height;
 			const data = frame.data;
 			const out = new Uint8Array(width * height * 4);
 			const out32 = new Uint32Array(out.buffer);
-			/**
-			* OLD LOGIC:
-			* - READ: Accessed data[x + y * width] every iteration (redundant multiplication).
-			* - WRITE: Performed 4 separate byte assignments (out[ idx2 + 3 ] = pal[ idx1 + 0 ]...out[ idx2 + 1 ] = pal[ idx1 + 2 ]).
-			* NEW LOGIC:
-			* - READ: Pre-calculates row offsets per line to minimize arithmetic overhead.
-			* - WRITE: Uses a single 32-bit integer assignment to write all 4 channels (RGBA) at once.
-			* COORDINATES: Vertical flip logic (height - y - 1) is maintained for correct visual orientation.
-			*/
 			for (let y = 0; y < height; ++y) {
 				const srcRowStart = y * width;
 				const dstRowStart = (height - y - 1) * width;
@@ -17932,30 +18472,101 @@ var SPR = class SPR {
 		const width = canvas.width = frame.width;
 		const height = canvas.height = frame.height;
 		const imageData = ctx.createImageData(width, height);
-		const data32 = new Uint32Array(imageData.data.buffer);
+		const wasmInstance = getSpriteCompileWasm();
 		if (frame.type === SPR.TYPE_RGBA) {
-			const frameData32 = new Uint32Array(frame.data.buffer);
-			for (let y = 0; y < height; ++y) {
-				const srcRow = y * width;
-				const dstRow = (height - y - 1) * width;
-				for (let x = 0; x < width; ++x) {
-					const pixel = frameData32[srcRow + x];
-					/**
-					* OLD LOGIC: Manual assignments for each channel (ImageData.data[j+0] = ...).
-					* NEW LOGIC: Reads the source pixel as a 32-bit integer and performs bitwise operations
-					* WHY: The source RGBA order in .spr files might not match the Canvas [R,G,B,A] layout.
-					* Manipulating the full 32-bit word with shifts and masks is faster than 4 separate array writes.
-					*/
-					data32[dstRow + x] = (pixel & 255) << 24 | (pixel & 65280) << 8 | (pixel & 16711680) >> 8 | (pixel & 4278190080) >> 24;
+			const pixelCount = width * height;
+			const srcBytes = pixelCount * 4;
+			const dstBytes = pixelCount * 4;
+			if (wasmInstance && wasmInstance.exports.frameRgbaToCanvas) {
+				const memory = wasmInstance.exports.memory;
+				const srcPtr = 1024;
+				const dstPtr = srcPtr + srcBytes;
+				const totalBytesNeeded = dstPtr + dstBytes;
+				if (memory.buffer.byteLength < totalBytesNeeded) try {
+					const additionalPages = Math.ceil((totalBytesNeeded - memory.buffer.byteLength) / 65536);
+					memory.grow(additionalPages);
+				} catch (_e) {
+					const data32 = new Uint32Array(imageData.data.buffer);
+					let frameData32;
+					if ((frame.data.byteOffset & 3) === 0) frameData32 = new Uint32Array(frame.data.buffer, frame.data.byteOffset, pixelCount);
+					else {
+						frameData32 = new Uint32Array(pixelCount);
+						new Uint8Array(frameData32.buffer).set(new Uint8Array(frame.data.buffer, frame.data.byteOffset, pixelCount * 4));
+					}
+					for (let y = 0; y < height; ++y) {
+						const srcRow = y * width;
+						const dstRow = (height - y - 1) * width;
+						for (let x = 0; x < width; ++x) {
+							const pixel = frameData32[srcRow + x];
+							data32[dstRow + x] = (pixel & 255) << 24 | (pixel & 65280) << 8 | (pixel & 0xff0000) >> 8 | (pixel & 0xff000000) >>> 24;
+						}
+					}
+					ctx.putImageData(imageData, 0, 0);
+					return canvas;
+				}
+				const frameBytes = new Uint8Array(frame.data.buffer, frame.data.byteOffset, srcBytes);
+				new Uint8Array(memory.buffer, srcPtr, srcBytes).set(frameBytes);
+				wasmInstance.exports.frameRgbaToCanvas(srcPtr, dstPtr, width, height);
+				new Uint8Array(imageData.data.buffer).set(new Uint8Array(memory.buffer, dstPtr, dstBytes));
+			} else {
+				const data32 = new Uint32Array(imageData.data.buffer);
+				let frameData32;
+				if ((frame.data.byteOffset & 3) === 0) frameData32 = new Uint32Array(frame.data.buffer, frame.data.byteOffset, pixelCount);
+				else {
+					frameData32 = new Uint32Array(pixelCount);
+					new Uint8Array(frameData32.buffer).set(new Uint8Array(frame.data.buffer, frame.data.byteOffset, pixelCount * 4));
+				}
+				for (let y = 0; y < height; ++y) {
+					const srcRow = y * width;
+					const dstRow = (height - y - 1) * width;
+					for (let x = 0; x < width; ++x) {
+						const pixel = frameData32[srcRow + x];
+						data32[dstRow + x] = (pixel & 255) << 24 | (pixel & 65280) << 8 | (pixel & 0xff0000) >> 8 | (pixel & 0xff000000) >>> 24;
+					}
 				}
 			}
 		} else {
-			const pal32 = this.convert32bPal(this.palette, true);
-			for (let y = 0; y < height; ++y) {
-				const rowStart = y * width;
-				for (let x = 0; x < width; ++x) {
-					const idx = frame.data[rowStart + x];
-					data32[rowStart + x] = pal32[idx];
+			if (!this._pal32Canvas && this.palette) this._pal32Canvas = this.convert32bPal(true);
+			const pal32 = this._pal32Canvas || this.convert32bPal(true);
+			const pixelCount = width * height;
+			const srcBytes = pixelCount;
+			const dstBytes = pixelCount * 4;
+			if (wasmInstance && wasmInstance.exports.framePalToCanvas) {
+				const memory = wasmInstance.exports.memory;
+				const palPtr = 0;
+				const srcPtr = 1024;
+				const dstPtr = srcPtr + srcBytes;
+				const totalBytesNeeded = dstPtr + dstBytes;
+				if (memory.buffer.byteLength < totalBytesNeeded) try {
+					const additionalPages = Math.ceil((totalBytesNeeded - memory.buffer.byteLength) / 65536);
+					memory.grow(additionalPages);
+				} catch (_e) {
+					const data32 = new Uint32Array(imageData.data.buffer);
+					const frameIndices = new Uint8Array(frame.data.buffer, frame.data.byteOffset, pixelCount);
+					for (let y = 0; y < height; ++y) {
+						const rowStart = y * width;
+						for (let x = 0; x < width; ++x) {
+							const idx = frameIndices[rowStart + x];
+							data32[rowStart + x] = pal32[idx];
+						}
+					}
+					ctx.putImageData(imageData, 0, 0);
+					return canvas;
+				}
+				new Uint32Array(memory.buffer, palPtr, 256).set(pal32);
+				const frameBytes = new Uint8Array(frame.data.buffer, frame.data.byteOffset, srcBytes);
+				new Uint8Array(memory.buffer, srcPtr, srcBytes).set(frameBytes);
+				wasmInstance.exports.framePalToCanvas(palPtr, srcPtr, dstPtr, width, height);
+				new Uint8Array(imageData.data.buffer).set(new Uint8Array(memory.buffer, dstPtr, dstBytes));
+			} else {
+				const data32 = new Uint32Array(imageData.data.buffer);
+				const frameIndices = new Uint8Array(frame.data.buffer, frame.data.byteOffset, pixelCount);
+				for (let y = 0; y < height; ++y) {
+					const rowStart = y * width;
+					for (let x = 0; x < width; ++x) {
+						const idx = frameIndices[rowStart + x];
+						data32[rowStart + x] = pal32[idx];
+					}
 				}
 			}
 		}
@@ -17973,6 +18584,18 @@ var SPR = class SPR {
 		let data, width, height, gl_width, gl_height, start_x, start_y;
 		let out;
 		const output = new Array(count);
+		let pal32 = null;
+		const MAGENTA = 0xffff00ff;
+		const wasmInstance = getSpriteCompileWasm();
+		let wasmMem = null;
+		let wasmPalPtr = 0;
+		let wasmSrcPtr = 0;
+		let wasmPalInitialized = false;
+		if (wasmInstance) {
+			wasmMem = wasmInstance.exports.memory;
+			wasmPalPtr = 0;
+			wasmSrcPtr = 1024;
+		}
 		for (i = 0; i < count; ++i) {
 			frame = frames[i];
 			data = frame.data;
@@ -17983,18 +18606,102 @@ var SPR = class SPR {
 			start_x = Math.floor((gl_width - width) * .5);
 			start_y = Math.floor((gl_height - height) * .5);
 			if (frame.type === SPR.TYPE_PAL) {
-				const pal32 = this.convert32bPal(this.palette, true);
-				const MAGENTA = 4294902015;
-				out = new Uint8Array(gl_width * gl_height);
-				for (let y = 0; y < height; ++y) {
-					const srcRow = y * width;
-					const dstRow = (y + start_y) * gl_width + start_x;
-					for (let x = 0; x < width; ++x) {
-						const idx = data[srcRow + x];
-						if (pal32[idx] === MAGENTA) out[dstRow + x] = 0;
-						else out[dstRow + x] = idx;
+				if (!pal32) pal32 = this.convert32bPal(true);
+				if (width <= 0 || height <= 0) out = new Uint8Array(gl_width * gl_height);
+				else if (wasmInstance) {
+					const srcBytes = width * height;
+					const dstBytes = gl_width * gl_height;
+					const dstPtr = wasmSrcPtr + srcBytes;
+					const totalBytesNeeded = dstPtr + dstBytes;
+					if (wasmMem.buffer.byteLength < totalBytesNeeded) try {
+						const additionalPages = Math.ceil((totalBytesNeeded - wasmMem.buffer.byteLength) / 65536);
+						wasmMem.grow(additionalPages);
+					} catch (_e) {
+						out = new Uint8Array(gl_width * gl_height);
+						for (let y = 0; y < height; ++y) {
+							const srcRow = y * width;
+							const dstRow = (y + start_y) * gl_width + start_x;
+							for (let x = 0; x < width; ++x) {
+								const idx = data[srcRow + x];
+								if (pal32[idx] === MAGENTA) out[dstRow + x] = 0;
+								else out[dstRow + x] = idx;
+							}
+						}
+						output[i] = {
+							type: frame.type,
+							width: gl_width,
+							height: gl_height,
+							originalWidth: width,
+							originalHeight: height,
+							data: out
+						};
+						continue;
+					}
+					if (!wasmPalInitialized) {
+						new Uint32Array(wasmMem.buffer, wasmPalPtr, 256).set(pal32);
+						wasmPalInitialized = true;
+					}
+					new Uint8Array(wasmMem.buffer, dstPtr, dstBytes).fill(0);
+					new Uint8Array(wasmMem.buffer, wasmSrcPtr, srcBytes).set(data);
+					wasmInstance.exports.compilePal(wasmPalPtr, wasmSrcPtr, dstPtr, width, height, gl_width, gl_height, start_x, start_y);
+					out = new Uint8Array(new Uint8Array(wasmMem.buffer, dstPtr, dstBytes));
+				} else {
+					out = new Uint8Array(gl_width * gl_height);
+					for (let y = 0; y < height; ++y) {
+						const srcRow = y * width;
+						const dstRow = (y + start_y) * gl_width + start_x;
+						for (let x = 0; x < width; ++x) {
+							const idx = data[srcRow + x];
+							if (pal32[idx] === MAGENTA) out[dstRow + x] = 0;
+							else out[dstRow + x] = idx;
+						}
 					}
 				}
+			} else if (width <= 0 || height <= 0) out = new Uint8Array(gl_width * gl_height * 4);
+			else if (wasmInstance) {
+				const srcBytes = width * height * 4;
+				const dstBytes = gl_width * gl_height * 4;
+				const dstPtr = wasmSrcPtr + srcBytes;
+				const totalBytesNeeded = dstPtr + dstBytes;
+				if (wasmMem.buffer.byteLength < totalBytesNeeded) try {
+					const additionalPages = Math.ceil((totalBytesNeeded - wasmMem.buffer.byteLength) / 65536);
+					wasmMem.grow(additionalPages);
+				} catch (_e) {
+					out = new Uint8Array(gl_width * gl_height * 4);
+					const out32 = new Uint32Array(out.buffer);
+					for (let y = 0; y < height; ++y) {
+						const srcRow = (height - y - 1) * width * 4;
+						const dstRow = (y + start_y) * gl_width + start_x;
+						for (let x = 0; x < width; ++x) {
+							const srcIdx = srcRow + x * 4;
+							/**
+							* OLD LOGIC: Manual per-channel assignments (out[dst+0]=... out[dst+3]=...). 4 loads + 4 stores + branches.
+							* NEW LOGIC: Reads RGBA bytes, remaps color channels using bitwise operations, and writes the result as a single 32-bit integer. 4 loads + 1 store.
+							*/
+							const a = data[srcIdx];
+							if (a === 0) out32[dstRow + x] = 0;
+							else {
+								const r = data[srcIdx + 3];
+								const g = data[srcIdx + 2];
+								const b = data[srcIdx + 1];
+								out32[dstRow + x] = a << 24 | b << 16 | g << 8 | r;
+							}
+						}
+					}
+					output[i] = {
+						type: frame.type,
+						width: gl_width,
+						height: gl_height,
+						originalWidth: width,
+						originalHeight: height,
+						data: out
+					};
+					continue;
+				}
+				new Uint8Array(wasmMem.buffer, dstPtr, dstBytes).fill(0);
+				new Uint8Array(wasmMem.buffer, wasmSrcPtr, srcBytes).set(data);
+				wasmInstance.exports.compileRgba(wasmSrcPtr, dstPtr, width, height, gl_width, start_x, start_y);
+				out = new Uint8Array(new Uint8Array(wasmMem.buffer, dstPtr, dstBytes));
 			} else {
 				out = new Uint8Array(gl_width * gl_height * 4);
 				const out32 = new Uint32Array(out.buffer);
@@ -18035,8 +18742,7 @@ var SPR = class SPR {
 		};
 	}
 };
-//#endregion
-//#region src/Loaders/Action.js
+// src/Loaders/Action.js
 /**
 * Loaders/Action.js
 *
@@ -18075,7 +18781,11 @@ var ACT = class {
 			count = this.fp.readLong();
 			this.sounds.length = count;
 			for (i = 0; i < count; ++i) this.sounds[i] = this.fp.readBinaryString(40);
-			if (this.version >= 2.2) for (i = 0, count = this.actions.length; i < count; ++i) this.actions[i].delay = this.fp.readFloat() * 25;
+			if (this.version >= 2.2) for (i = 0, count = this.actions.length; i < count; ++i) {
+				const speed = this.fp.readFloat();
+				this.actions[i].speed = speed;
+				this.actions[i].delay = speed * 24;
+			}
 		}
 	}
 	/**
@@ -18089,7 +18799,8 @@ var ACT = class {
 		actions.length = count;
 		for (i = 0; i < count; ++i) actions[i] = {
 			animations: this.readAnimations(),
-			delay: 150
+			speed: 4,
+			delay: 96
 		};
 	}
 	/**
@@ -18173,13 +18884,13 @@ var ACT = class {
 	*/
 	compile() {
 		return {
+			version: this.version,
 			actions: this.actions,
 			sounds: this.sounds
 		};
 	}
 };
-//#endregion
-//#region src/Loaders/Str.js
+// src/Loaders/Str.js
 /**
 * Loaders/Str.js
 *
@@ -18284,8 +18995,50 @@ var STR = class {
 		for (i = 0; i < this.layernum; ++i) this.layers[i] = new STRLayer(fp, this.texturePath);
 	}
 };
-//#endregion
-//#region src/Core/FileSystem.js
+// src/Loaders/Imf.js
+/**
+* Loaders/Imf.js
+*
+* Loader for Gravity .imf files: for each layer (0: body, 1: head) of each action and frame of a
+* job, its priority and its anchor point (CImfRes::Load).
+*
+* The renderer asks which layer has a priority (CImfRes::GetLayer): the head and body swap places
+* in the frames where the body comes over the head (sitting, picking up, some attacks).
+*/
+var IMF = class {
+	/**
+	* @param {ArrayBuffer} data
+	*/
+	constructor(data) {
+		const fp = new BinaryReader(data);
+		this.version = fp.readFloat();
+		if (this.version < Math.fround(1.01)) throw new Error("IMF::load() - Version " + this.version + " is not supported");
+		this.checksum = fp.readLong();
+		const maxLayer = fp.readLong();
+		this.layers = new Array(maxLayer + 1);
+		this.points = new Array(maxLayer + 1);
+		for (let layer = 0; layer <= maxLayer; ++layer) {
+			const actionCount = fp.readLong();
+			const actions = new Array(actionCount);
+			const points = new Array(actionCount);
+			for (let action = 0; action < actionCount; ++action) {
+				const motionCount = fp.readLong();
+				const priority = new Int32Array(motionCount);
+				const point = new Int32Array(motionCount * 2);
+				for (let motion = 0; motion < motionCount; ++motion) {
+					priority[motion] = fp.readLong();
+					point[motion * 2] = fp.readLong();
+					point[motion * 2 + 1] = fp.readLong();
+				}
+				actions[action] = priority;
+				points[action] = point;
+			}
+			this.layers[layer] = actions;
+			this.points[layer] = points;
+		}
+	}
+};
+// src/Core/FileSystem.js
 /**
 * Core/FileSystem.js
 *
@@ -18328,6 +19081,55 @@ var _available = !!(self.requestFileSystemSync || self.webkitRequestFileSystemSy
 * @param {boolean} save data to file system ?
 */
 var _save = false;
+/**
+* Chromium's FileSystem may refuse a name outside printable ASCII
+* (SecurityError), as the client's Korean folders: those characters and `%`
+* are stored percent-encoded. A surrogate pair is encoded as one character.
+* Encoded files live under their own folder, apart from the files an older
+* client stored under raw names at the root, which an encoded name could
+* match: those are still read, under their raw name.
+*/
+var _storeDir = "cache-v2/";
+/**
+* A file is written here first, then moved over its name: a failed write
+* never leaves an empty or half-replaced file under that name.
+*/
+var _writeDir = "cache-write/";
+var _writeCount = 0;
+var _unsafeChars = /[\uD800-\uDBFF][\uDC00-\uDFFF]|[^\x20-\x7e]|%/g;
+/**
+* @param {string} char
+* @returns {string} its encoding; `%uXXXX` for a lone surrogate, which
+* encodeURIComponent refuses
+*/
+function encodeChar(char) {
+	try {
+		return encodeURIComponent(char);
+	} catch (_e) {
+		return `%u${char.charCodeAt(0).toString(16)}`;
+	}
+}
+/**
+* @param {string} path
+* @returns {string} the name it is stored under
+*/
+function toStoredPath(path) {
+	return _storeDir + path.replace(_unsafeChars, encodeChar);
+}
+/**
+* @param {string} name
+* @returns {string} the name it was stored for
+*/
+function fromStoredName(name) {
+	return name.replace(/%u([0-9a-f]{4})|(?:%[0-9A-F]{2})+/gi, (match, unit) => {
+		if (unit) return String.fromCharCode(parseInt(unit, 16));
+		try {
+			return decodeURIComponent(match);
+		} catch (_e) {
+			return match;
+		}
+	});
+}
 /**
 * Normalize file path
 *
@@ -18407,7 +19209,7 @@ function processUpload(index) {
 		processUpload(index);
 		return;
 	}
-	_fs.root.getFile("/__tmp_upload/" + file._path, { create: true }, function(fileEntry) {
+	_fs.root.getFile("/__tmp_upload/" + toStoredPath(file._path), { create: true }, function(fileEntry) {
 		fileEntry.createWriter(function(writer) {
 			writer.onerror = errorHandler;
 			writer.onwriteend = function() {
@@ -18456,7 +19258,8 @@ function buildHierarchy() {
 	const keys = Object.keys(cache);
 	keys.sort();
 	_fs_sync.root.getDirectory("/__tmp_upload/", { create: true });
-	for (i = 0, count = keys.length; i < count; ++i) _fs_sync.root.getDirectory("/__tmp_upload/" + keys[i], { create: true });
+	_fs_sync.root.getDirectory("/__tmp_upload/cache-v2/", { create: true });
+	for (i = 0, count = keys.length; i < count; ++i) _fs_sync.root.getDirectory("/__tmp_upload/" + toStoredPath(keys[i]), { create: true });
 }
 /**
 * Trigger an event
@@ -18491,13 +19294,16 @@ var FileSystem = class FileSystem {
 			for (i = 0; i < count; ++i) if (_files[i]._path.toLowerCase() === filename.toLowerCase()) return _files[i];
 			return null;
 		}
-		let fileEntry;
-		try {
-			fileEntry = _fs_sync.root.getFile(filename, { create: false });
-		} catch (_e) {
-			return null;
+		const paths = [toStoredPath(filename), filename];
+		for (let i = 0; i < paths.length; ++i) {
+			let fileEntry;
+			try {
+				fileEntry = _fs_sync.root.getFile(paths[i], { create: false });
+			} catch (_e) {
+				continue;
+			}
+			if (fileEntry.isFile) return fileEntry.file();
 		}
-		if (fileEntry.isFile) return fileEntry.file();
 		return null;
 	}
 	/**
@@ -18519,10 +19325,23 @@ var FileSystem = class FileSystem {
 			onerror();
 			return;
 		}
-		_fs.root.getFile(filename, { create: false }, (fileEntry) => {
-			if (fileEntry.isFile) fileEntry.file(onload);
-			else onerror();
-		}, onerror);
+		const paths = [toStoredPath(filename), filename];
+		function tryPath(i) {
+			if (i >= paths.length) {
+				onerror();
+				return;
+			}
+			const next = () => tryPath(i + 1);
+			try {
+				_fs.root.getFile(paths[i], { create: false }, (fileEntry) => {
+					if (fileEntry.isFile) fileEntry.file(onload);
+					else next();
+				}, next);
+			} catch (_e) {
+				next();
+			}
+		}
+		tryPath(0);
 	}
 	/**
 	* Save the content of a files in file system
@@ -18533,14 +19352,28 @@ var FileSystem = class FileSystem {
 	*/
 	static saveFile(filePath, buffer) {
 		if (!_save || !_available) return;
-		const filename = filePath.replace(/\\/g, "/");
-		const directories = filename.split("/").slice(0, -1);
+		const filename = toStoredPath(filePath.replace(/\\/g, "/"));
+		const directories = filename.split("/");
+		const name = directories.pop();
 		let path = "";
-		while (directories.length) {
-			path += directories.shift() + "/";
-			_fs_sync.root.getDirectory(path, { create: true });
+		let dir = _fs_sync.root;
+		let tmpEntry = null;
+		try {
+			while (directories.length) {
+				path += directories.shift() + "/";
+				dir = _fs_sync.root.getDirectory(path, { create: true });
+			}
+			tmpEntry = _fs_sync.root.getDirectory(_writeDir, { create: true }).getFile(String(_writeCount++), { create: true });
+			const writer = tmpEntry.createWriter();
+			writer.truncate(0);
+			writer.write(new Blob([buffer]));
+			tmpEntry.moveTo(dir, name);
+		} catch (e) {
+			console.warn(`[FileSystem] cannot cache ${filename}: ${e.name}`);
+			if (tmpEntry) try {
+				tmpEntry.remove();
+			} catch (_e) {}
 		}
-		_fs_sync.root.getFile(filename, { create: true }).createWriter().write(new Blob([buffer]));
 	}
 	/**
 	* Search a file from FileSystem using a regex
@@ -18555,8 +19388,22 @@ var FileSystem = class FileSystem {
 			for (i = 0, count = _files.length; i < count; ++i) if (_files[i].name.match(regex)) list.push(_files[i]);
 			return list;
 		}
-		const entries = _fs_sync.root.createReader().readEntries();
-		for (i = 0, count = entries.length; i < count; ++i) if (entries[i].isFile && entries[i].name.match(regex)) list.push(entries[i].file());
+		let entries;
+		try {
+			entries = _fs_sync.root.getDirectory(_storeDir, {}).createReader().readEntries();
+		} catch (_e) {
+			entries = [];
+		}
+		const found = Object.create(null);
+		for (i = 0, count = entries.length; i < count; ++i) {
+			const name = fromStoredName(entries[i].name);
+			if (entries[i].isFile && name.match(regex)) {
+				found[name] = true;
+				list.push(entries[i].file());
+			}
+		}
+		entries = _fs_sync.root.createReader().readEntries();
+		for (i = 0, count = entries.length; i < count; ++i) if (entries[i].isFile && !found[entries[i].name] && entries[i].name.match(regex)) list.push(entries[i].file());
 		return list;
 	}
 	/**
@@ -18614,8 +19461,7 @@ var FileSystem = class FileSystem {
 		}, errorHandler);
 	}
 };
-//#endregion
-//#region src/Core/FileManager.js
+// src/Core/FileManager.js
 /**
 * Core/FileManager.js
 *
@@ -18932,6 +19778,9 @@ var FileManager = class FileManager {
 					case "str":
 						result = new STR(buffer, args?.texturePath ?? "");
 						break;
+					case "imf":
+						result = new IMF(buffer);
+						break;
 					default: result = buffer;
 				}
 			} catch (e) {
@@ -18941,8 +19790,103 @@ var FileManager = class FileManager {
 		});
 	}
 };
-//#endregion
-//#region src/Loaders/MapLoader.js
+// src/Renderer/Map/ModelLighting.js
+/**
+* Renderer/Map/ModelLighting.js
+*
+* A world model's lighting as C3dActor::Prepare bakes it (ModelLighting.cpp): once, when the map loads, every face
+* corner gets a colour, and the texture is drawn times that colour.
+*
+* - flat and smooth: min(max(dot(normal, light), 0) × diffuse + ambient, 1) per channel, times the placement's colour,
+*   and half of that on a texture vertex the RSM marks as shaded (LitColor);
+* - unlit (shadeType 0): the placement's colour alone (MODEL_SHADE_UNLIT).
+*
+* The placement's colour is the RSW 2.7 record's int (WorldModelRecord::index, -1 = white), stored in
+* C3dActor::color as B, G, R, A bytes. Its alpha is replaced by the actor's.
+*
+* Static map meshes are 9 floats a vertex (position, normal, uv, alpha; RSM.vertexAlpha adds 2 to the alpha of a
+* shaded corner). bakeMesh writes the colour over the normal and takes the 2 back out.
+*/
+var mat4 = gl_matrix_default.mat4;
+/**
+* The light direction the map's longitude and latitude give (the same as MapRenderer's)
+*
+* @param {number} longitude degrees
+* @param {number} latitude degrees
+* @returns {Float32Array} direction
+*/
+function lightDirection(longitude, latitude) {
+	const mat = mat4.create();
+	mat4.rotateY(mat, mat, longitude * Math.PI / 180);
+	mat4.rotateX(mat, mat, latitude * Math.PI / 180);
+	const out = mat4.multiplyVec3([
+		0,
+		1,
+		0
+	], mat);
+	return new Float32Array([
+		-out[0],
+		-out[1],
+		-out[2]
+	]);
+}
+/**
+* The RSW placement colour as r, g, b in 0..1
+*
+* @param {number} value the record's int (B, G, R, A bytes, low to high)
+* @returns {number[]} rgb
+*/
+function placementColor(value) {
+	const v = value | 0;
+	return [
+		(v >>> 16 & 255) / 255,
+		(v >>> 8 & 255) / 255,
+		(v & 255) / 255
+	];
+}
+/**
+* Bake the client's face colours into a static model mesh, in place
+*
+* @param {Float32Array} mesh 9 floats a vertex
+* @param {number} shadeType RSM shade type (0 unlit)
+* @param {number[]} color placement colour, r, g, b in 0..1
+* @param {object} light { direction, diffuse, ambient }
+*/
+function bakeMesh(mesh, shadeType, color, light) {
+	const dir = light.direction;
+	const diffuse = light.diffuse;
+	const ambient = light.ambient;
+	const r = Math.round(color[0] * 255);
+	const g = Math.round(color[1] * 255);
+	const b = Math.round(color[2] * 255);
+	for (let o = 0; o < mesh.length; o += 9) {
+		if (shadeType === 0) {
+			mesh[o + 3] = r / 255;
+			mesh[o + 4] = g / 255;
+			mesh[o + 5] = b / 255;
+			continue;
+		}
+		const nx = mesh[o + 3];
+		const ny = mesh[o + 4];
+		const nz = mesh[o + 5];
+		const len = Math.hypot(nx, ny, nz) || 1;
+		const amount = Math.max((nx * dir[0] + ny * dir[1] + nz * dir[2]) / len, 0);
+		let factor = 1;
+		if (mesh[o + 8] >= 1.5) {
+			factor = .5;
+			mesh[o + 8] -= 2;
+		}
+		mesh[o + 3] = Math.min(Math.floor(factor * Math.min(amount * diffuse[0] + ambient[0], 1) * r), 255) / 255;
+		mesh[o + 4] = Math.min(Math.floor(factor * Math.min(amount * diffuse[1] + ambient[1], 1) * g), 255) / 255;
+		mesh[o + 5] = Math.min(Math.floor(factor * Math.min(amount * diffuse[2] + ambient[2], 1) * b), 255) / 255;
+	}
+}
+var ModelLighting_default = {
+	lightDirection,
+	placementColor,
+	bakeMesh
+};
+// src/Loaders/MapLoader.js
 /**
 * Loaders/MapLoader.js
 *
@@ -18953,12 +19897,146 @@ var FileManager = class FileManager {
 * @author Vincent Thibault
 */
 /**
+* The files of one map load, each loaded once, by whichever step asks first.
+* The map loads in steps (world, altitude, ground, ground textures, models,
+* model textures), and each used to ask for its files only when the step
+* before had finished: over a remote link, a round trip per step with the
+* connection idle. Asking for a later step's files as soon as their names are
+* known lets them arrive while the earlier steps still run; the steps still
+* run in the same order.
+*
+* At most `limit` files load at once across all the steps, as when each step
+* ran alone. A file a step is waiting for goes before one asked for early.
+*/
+var MapFiles = class {
+	/**
+	* @param {number} limit - files loading at once
+	*/
+	constructor(limit) {
+		this.limit = limit;
+		this.running = 0;
+		this.closed = false;
+		this.files = /* @__PURE__ */ new Map();
+		this.needed = [];
+		this.early = [];
+	}
+	/**
+	* Ask for a file before a step needs it.
+	*
+	* @param {string} filename
+	* @returns {Promise} the loaded file
+	*/
+	request(filename) {
+		if (this.closed) return Promise.resolve(null);
+		let entry = this.files.get(filename);
+		if (!entry) {
+			entry = this._entry(filename);
+			this.files.set(filename, entry);
+			this.early.push(entry);
+			this._run();
+		}
+		return entry.promise;
+	}
+	/**
+	* The file, for the one step that uses it. An image comes as a blob URL,
+	* and Texture.load revokes it once the image has loaded, so two steps must
+	* not share one: a texture the ground and a model both use would load for
+	* whichever came first and never for the other. A later step that needs
+	* the same file asks again, and gets its own.
+	*
+	* @param {string} filename
+	* @returns {Promise} the loaded file
+	*/
+	take(filename) {
+		let entry = this.files.get(filename);
+		if (entry) {
+			this.files.delete(filename);
+			const index = this.early.indexOf(entry);
+			if (index !== -1) {
+				this.early.splice(index, 1);
+				this.needed.push(entry);
+			}
+		} else {
+			entry = this._entry(filename);
+			this.needed.push(entry);
+		}
+		this._run();
+		return entry.promise;
+	}
+	/**
+	* The load is over, done or failed: ask for nothing more, and free the
+	* blob URLs of files no step took, now or when they arrive.
+	*/
+	close() {
+		this.closed = true;
+		this.needed.length = 0;
+		this.early.length = 0;
+		for (const entry of this.files.values()) {
+			entry.dropped = true;
+			if (entry.done) release(entry.data);
+		}
+		this.files.clear();
+	}
+	_entry(filename) {
+		const entry = {
+			filename,
+			done: false,
+			dropped: false,
+			data: null
+		};
+		entry.promise = new Promise((resolve) => entry.resolve = resolve);
+		return entry;
+	}
+	_run() {
+		while (!this.closed && this.running < this.limit) {
+			const entry = this.needed.shift() || this.early.shift();
+			if (!entry) return;
+			this.running++;
+			FileManager.load(entry.filename, (data) => {
+				this.running--;
+				entry.done = true;
+				entry.data = data;
+				if (entry.dropped) release(data);
+				entry.resolve(data);
+				this._run();
+			});
+		}
+	}
+};
+/**
+* Free a loaded file no step will use.
+*
+* @param {*} data
+*/
+function release(data) {
+	if (typeof data === "string" && data.startsWith("blob:")) URL.revokeObjectURL(data);
+}
+/**
 * Helper to load list
 *
 * @param {array} file list to load
 */
+/**
+* The water types to load: one for each zone that has water cells
+*
+* @param {object} water - the map's water, with zones
+* @param {object} compiledGround - with waterVertCount and waterRanges ([first, count] per zone)
+* @return {Array<number>} distinct types
+*/
+function waterTypes(water, compiledGround) {
+	if (!compiledGround.waterVertCount) return [];
+	const zones = water.zones && water.zones.length ? water.zones : [water];
+	const ranges = compiledGround.waterRanges;
+	const types = zones.filter((zone, i) => !ranges || ranges[i] && ranges[i][1] > 0).map((zone) => zone.type);
+	return [...new Set(types)];
+}
 var Loader = class Loader {
-	constructor(list) {
+	/**
+	* @param {Array} list of files to load
+	* @param {MapFiles} requests - the map's files
+	*/
+	constructor(list, requests) {
+		this.requests = requests;
 		this.files = list;
 		this.list = list.slice(0);
 		this.offset = 0;
@@ -18995,7 +20073,7 @@ var Loader = class Loader {
 	_next() {
 		if (!this.list.length) return;
 		const filename = this.list.shift();
-		FileManager.load(filename, (data) => {
+		this.requests.take(filename).then((data) => {
 			this.out[this.files.indexOf(filename)] = data;
 			this.offset++;
 			if (this.onprogress && this.offset <= this.count) this.onprogress(this.offset, this.count);
@@ -19054,11 +20132,13 @@ var MapLoader = class {
 	load(mapname) {
 		this.setProgress(0);
 		const loader = this;
+		const requests = this.requests = new MapFiles(6);
 		let world;
 		function getFilePath(path) {
 			if (path in FileManager.filesAlias) return FileManager.filesAlias[path];
 			return path;
 		}
+		let loadedAltitude = null;
 		function onWorldReady(resourceWorld) {
 			if (!resourceWorld) {
 				loader.onload(false, `Can't find file "${mapname}" ! `);
@@ -19066,32 +20146,57 @@ var MapLoader = class {
 			}
 			world = resourceWorld;
 			loader.setProgress(1);
-			FileManager.load(`data\\${getFilePath(world.files.gat)}`, onAltitudeReady);
+			const ground = requests.request(`data\\${getFilePath(world.files.gnd)}`).then((resourceGround) => {
+				for (const texture of resourceGround?.textures || []) requests.request(`data\\texture\\${texture}`);
+				for (const model of world.models) requests.request(`data\\model\\${model.filename}`);
+				return resourceGround;
+			});
+			requests.request(`data\\${getFilePath(world.files.gat)}`).then((altitude) => {
+				if (onAltitudeReady(altitude)) ground.then(onGroundReady);
+			});
 		}
 		function onAltitudeReady(altitude) {
 			if (!altitude) {
+				requests.close();
 				loader.onload(false, `Can't find file "${world.files.gat}" !`);
-				return;
+				return false;
 			}
 			loader.setProgress(2);
+			loadedAltitude = altitude;
 			loader.ondata("MAP_ALTITUDE", altitude.compile());
-			FileManager.load(`data\\${getFilePath(world.files.gnd)}`, onGroundReady);
+			return true;
 		}
 		function onGroundReady(ground) {
 			if (!ground) {
+				requests.close();
 				loader.onload(false, `Can't find file "${world.files.gnd}" !`);
 				return;
 			}
 			loader.setProgress(3);
 			if (ground && ground.version >= 1.8) world.water = ground.water;
-			const compiledGround = ground.compile(world.water.level, world.water.waveHeight);
+			else {
+				const water = world.water;
+				water.ambientLit = water.type === 4;
+				water.zones = [{
+					level: water.level,
+					type: water.type,
+					waveHeight: water.waveHeight,
+					waveSpeed: Math.trunc(water.waveSpeed) % 360,
+					wavePitch: Math.trunc(water.wavePitch),
+					animSpeed: water.animSpeed
+				}];
+			}
+			const compiledGround = ground.compile(world.water);
+			compiledGround.lighting = ground.createLightingData(loadedAltitude?.cells, loadedAltitude?.width ?? 0, loadedAltitude?.height ?? 0);
+			world.water.types = waterTypes(world.water, compiledGround);
 			loader.fileCount = ground.textures.length + world.models.length * 3;
-			if (compiledGround.waterVertCount) loader.fileCount += 32;
+			loader.fileCount += 32 * world.water.types.length;
 			loader.loadGroundTextures(world, compiledGround, function onLoaded(waters, textures) {
 				world.water.images = waters;
 				compiledGround.textures = textures;
 				loader.ondata("MAP_WORLD", world.compile());
 				loader.ondata("MAP_GROUND", compiledGround);
+				loader.light = world.light;
 				loader.loadModels(world.models, ground);
 			});
 		}
@@ -19107,17 +20212,18 @@ var MapLoader = class {
 	loadGroundTextures(world, ground, callback) {
 		let i, count;
 		const textures = [];
-		if (ground.waterVertCount) {
-			const path = `data\\texture\\\xbf\xf6\xc5\xcd/water${world.water.type}`;
+		const types = world.water.types || [];
+		types.forEach((type) => {
+			const path = `data\\texture\\\xbf\xf6\xc5\xcd/water${type}`;
 			for (i = 0; i < 32; ++i) textures.push(`${path}${i < 10 ? "0" + i : i}.jpg`);
-		}
+		});
 		for (i = 0, count = ground.textures.length; i < count; ++i) textures.push(`data\\texture\\${ground.textures[i]}`);
-		const loader = new Loader(textures);
+		const loader = new Loader(textures, this.requests);
 		loader.onprogress = () => {
 			this.setProgress(3 + 97 / this.fileCount * ++this.offset);
 		};
 		loader.onload = (_textures) => {
-			callback(_textures.splice(0, ground.waterVertCount ? 32 : 0), _textures);
+			callback(_textures.splice(0, 32 * types.length), _textures);
 		};
 		loader.start();
 	}
@@ -19135,7 +20241,7 @@ var MapLoader = class {
 			models[i].filename = `data\\model\\${models[i].filename}`;
 			if (files.indexOf(models[i].filename) < 0) files.push(models[i].filename);
 		}
-		const loader = new Loader(files);
+		const loader = new Loader(files, this.requests);
 		loader.onprogress = () => {
 			this.setProgress(3 + 97 / this.fileCount * ++this.offset);
 		};
@@ -19168,6 +20274,25 @@ var MapLoader = class {
 		const progress = this.progress;
 		const models = [];
 		const animatedModels = [];
+		const worldLight = this.light || {
+			longitude: 45,
+			latitude: 45,
+			diffuse: [
+				1,
+				1,
+				1
+			],
+			ambient: [
+				.3,
+				.3,
+				.3
+			]
+		};
+		const light = {
+			direction: ModelLighting_default.lightDirection(worldLight.longitude, worldLight.latitude),
+			diffuse: worldLight.diffuse,
+			ambient: worldLight.ambient
+		};
 		bufferSize = 0;
 		for (i = 0, count = objects.length; i < count; ++i) {
 			if (objects[i].hasAnimation && objects[i].hasAnimation()) {
@@ -19177,12 +20302,19 @@ var MapLoader = class {
 			}
 			object = objects[i].compile();
 			nodes = object.meshes;
+			const instanceCount = objects[i].instances.length;
+			const instanceFlags = objects[i].instanceFlags || [];
+			const instanceColors = objects[i].instanceColors || [];
+			const shadeType = objects[i].shadeType | 0;
 			for (j = 0, size = nodes.length; j < size; ++j) {
 				meshes = nodes[j];
+				const color = ModelLighting_default.placementColor(instanceColors[j % instanceCount] === void 0 ? -1 : instanceColors[j % instanceCount]);
 				for (index in meshes) {
+					ModelLighting_default.bakeMesh(meshes[index], shadeType, color, light);
 					models.push({
 						texture: `data\\texture\\${object.textures[index]}`,
 						alpha: objects[i].alpha,
+						flag: instanceFlags[j % instanceCount] | 0,
 						mesh: meshes[index]
 					});
 					bufferSize += meshes[index].length;
@@ -19201,7 +20333,7 @@ var MapLoader = class {
 	*/
 	mergeMeshes(objects, bufferSize) {
 		let i, j, count, size, offset;
-		let object, texture;
+		let object, texture, flag;
 		const textures = [], infos = [];
 		const fcount = 1 / 9;
 		const progress = this.progress;
@@ -19211,20 +20343,28 @@ var MapLoader = class {
 		for (i = 0, j = 0, count = objects.length; i < count; ++i) {
 			object = objects[i];
 			size = object.mesh.length;
-			if (texture === object.texture) infos[j - 1].vertCount += size * fcount;
+			const alphaPart = /\.(tga|png)$/i.test(object.texture);
+			if (texture === object.texture && flag === object.flag && !alphaPart) infos[j - 1].vertCount += size * fcount;
 			else {
+				if (texture !== object.texture) textures.push(object.texture);
 				texture = object.texture;
-				textures.push(texture);
+				flag = object.flag;
 				infos[j++] = {
 					filename: texture,
+					flag,
 					vertOffset: offset * fcount,
-					vertCount: size * fcount
+					vertCount: size * fcount,
+					sortPos: alphaPart ? [
+						object.mesh[0],
+						object.mesh[1],
+						object.mesh[2]
+					] : null
 				};
 			}
 			buffer.set(object.mesh, offset);
 			offset += size;
 		}
-		const loader = new Loader(textures);
+		const loader = new Loader(textures, this.requests);
 		loader.onprogress = (index, _count) => {
 			this.setProgress(progress + (100 - progress) / _count * (index + 1));
 		};
@@ -19239,6 +20379,7 @@ var MapLoader = class {
 				infos
 			});
 			if (this._animatedModels && this._animatedModels.length > 0) this.sendAnimatedModels(this._animatedModels);
+			this.requests.close();
 			this.onload(true);
 		};
 		loader.start();
@@ -19255,6 +20396,10 @@ var MapLoader = class {
 				filename: model.filename,
 				animLen: model.animLen,
 				frameRatePerSecond: model.frameRatePerSecond || 30,
+				major: Math.floor(model.version),
+				instancePlayback: (model.instancePlayback || []).slice(),
+				instanceFlags: (model.instanceFlags || []).slice(),
+				instanceColors: (model.instanceColors || []).slice(),
 				shadeType: model.shadeType,
 				alpha: model.alpha,
 				textures: model.textures.slice(),
@@ -19287,7 +20432,9 @@ var MapLoader = class {
 					mat3: Array.from(node.mat3),
 					rotKeyframes: node.rotKeyframes || [],
 					posKeyframes: node.posKeyframes || [],
-					scaleKeyFrames: node.scaleKeyFrames || []
+					scaleKeyFrames: node.scaleKeyFrames || [],
+					textureAnimations: node.textureAnimations || null,
+					baseMatrix: node.baseMatrix ? Array.from(node.baseMatrix) : null
 				});
 			}
 			this.ondata("MAP_ANIMATED_MODEL", modelData);
@@ -19304,16 +20451,14 @@ var MapLoader = class {
 * @return {number}
 */
 function SortMeshByTextures(a, b) {
-	const reg_tga = /\.tga$/i;
-	if (a.texture.match(reg_tga)) return 1;
-	if (b.texture.match(reg_tga)) return -1;
-	if (a.alpha !== b.alpha) return a.alpha < b.alpha ? 1 : -1;
+	const reg_alpha = /\.(tga|png)$/i;
+	const alphaA = reg_alpha.test(a.texture);
+	if (alphaA !== reg_alpha.test(b.texture)) return alphaA ? 1 : -1;
 	if (a.texture < b.texture) return -1;
 	if (a.texture > b.texture) return 1;
-	return 0;
+	return (a.flag | 0) - (b.flag | 0);
 }
-//#endregion
-//#region src/Core/ThreadEventHandler.js
+// src/Core/ThreadEventHandler.js
 /**
 * Core/ThreadEventHandler.js
 *
@@ -19431,7 +20576,8 @@ onmessage = function receive(event) {
 			map.onprogress = function(progress) {
 				postMessage({
 					type: "MAP_PROGRESS",
-					data: progress
+					data: progress,
+					request: msg.uid
 				});
 			};
 			map.onload = function(success, error) {
@@ -19447,7 +20593,8 @@ onmessage = function receive(event) {
 			map.ondata = function(type, data) {
 				postMessage({
 					type,
-					data
+					data,
+					request: msg.uid
 				});
 			};
 			map.load(msg.data);
@@ -19459,4 +20606,3 @@ onmessage = function receive(event) {
 * Once the thread is ready
 */
 postMessage({ type: "THREAD_READY" });
-//#endregion
